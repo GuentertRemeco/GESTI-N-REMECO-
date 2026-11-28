@@ -285,6 +285,15 @@ details[open] summary { margin-bottom: 10px; }
         </details>
       </div>
 
+      <div class="panel" id="fixPanel">
+        <h2>Arreglar un programa que ya tenés</h2>
+        <div class="btns"><button class="primary" id="chapa1Btn" type="button">Chapa 1: 116 piezas 210×110</button><button class="primary" id="chapa2Btn" type="button">Chapa 2: 55 piezas 210×110</button></div>
+        <div class="btns"><button id="muestraBtn" type="button">Descargar MUESTRA_CURVA_5200.TXT</button><button id="pedidoBtn" type="button">Descargar PEDIDO_CORREGIDO.TXT</button></div>
+        <p class="note">O elegí otro programa (.txt / .nc) y te lo devuelvo corregido: las curvas de radio gigante pasan a rectas, se juntan los tramitos rectos y, si es demasiado largo para la plasma, se parte en varios programas con el mismo cero.</p>
+        <input type="file" id="fixInput" accept=".txt,.TXT,.nc,.NC,text/plain">
+        <p class="msg" id="fixMsg"></p>
+      </div>
+
       <p class="note">El cero (X0 Y0) es la esquina inferior izquierda del dibujo. No compensa la sangría del plasma: los agujeros salen un poco más grandes y las piezas un poco más chicas. Antes de cortar una pieza nueva, probá el programa en vacío.</p>
     </div>
   </div>
@@ -1141,7 +1150,7 @@ function play() {
 /* ---------- descarga ---------- */
 let downloads = null;
 (async () => { try { downloads = window.claude && window.claude.use ? await window.claude.use("downloads") : null; } catch (e) { downloads = null; } setDlNote(); })();
-function baseName() { return (state.name || "corte").replace(/\.dxf$/i, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w\-.]+/g, "_").toUpperCase(); }
+function baseName() { return (state.name || "corte").replace(/\.dxf$/i, "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w\-.]+/g, "_").toUpperCase(); }
 function setDlNote() {
   $("dlNote").textContent = downloads
     ? "Se guarda como .TXT, que es lo que lee la F2100B. Copialo tal cual al pendrive."
@@ -1163,6 +1172,121 @@ async function doDownload() {
   a.href = URL.createObjectURL(blob); a.download = baseName() + ".TXT"; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   msg("Archivo descargado: " + baseName() + ".TXT");
+}
+function fixGcode(text) {
+  let x = 0, y = 0, mode = null, n = 0, num = 10;
+  const out = [];
+  for (const ln of text.split(/\r\n|\r|\n/)) {
+    const s = ln.trim();
+    if (!/^N\d+/.test(s)) { if (s) out.push(s); continue; }
+    const body = s.replace(/^N\d+/, "");
+    const push = b => out.push("N" + (num += 10) + b);
+    if (/G91|G28/.test(body)) { push(body); continue; }
+    const w = {};
+    for (const [, k, v] of body.matchAll(/([A-Z])(-?[\d.]+)/g)) w[k] = parseFloat(v);
+    const m = body.match(/^G0?([0-3])(?!\d)/); if (m) mode = +m[1];
+    const nx = "X" in w ? w.X : x, ny = "Y" in w ? w.Y : y;
+    const r = Math.hypot(w.I || 0, w.J || 0);
+    if ((mode === 2 || mode === 3) && ("I" in w || "J" in w) && r > 1000) {
+      const cxx = x + (w.I || 0), cyy = y + (w.J || 0);
+      let a0 = Math.atan2(y - cyy, x - cxx), a1 = Math.atan2(ny - cyy, nx - cxx);
+      if (mode === 3) { while (a1 <= a0) a1 += 2 * Math.PI; } else { while (a1 >= a0) a1 -= 2 * Math.PI; }
+      const k = Math.max(1, Math.ceil(Math.abs(a1 - a0) / (2 * Math.acos(1 - 0.02 / r))));
+      for (let i = 1; i <= k; i++) {
+        const a = a0 + (a1 - a0) * i / k, px = i === k ? nx : cxx + r * Math.cos(a), py = i === k ? ny : cyy + r * Math.sin(a);
+        push("G1X" + px.toFixed(3) + "Y" + py.toFixed(3) + (i === 1 && "F" in w ? "F" + w.F.toFixed(1) : ""));
+      }
+      n++;
+    } else push(body);
+    if ("X" in w || "Y" in w) { x = nx; y = ny; }
+  }
+  return { text: out.join("\r\n") + "\r\n", n };
+}
+async function saveText(filename, data, msgEl) {
+  if (downloads) {
+    try { await downloads.save({ filename, data }); msgEl.textContent = "Archivo guardado: " + filename; }
+    catch (e) { msgEl.textContent = e && e.code === "declined" ? "Descarga cancelada." : "No se pudo descargar. Probá de nuevo."; }
+    return;
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type: "text/plain" })); a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  msgEl.textContent = "Archivo descargado: " + filename;
+}
+async function doPedido(name = "PEDIDO_CORREGIDO.TXT") {
+  try { const r = await fetch(name); if (!r.ok) throw 0; await saveText(name, await r.text(), $("fixMsg")); }
+  catch (e) { $("fixMsg").textContent = "No se pudo cargar el archivo. Probá de nuevo."; }
+}
+// ---- achicar: junta tramos rectos seguidos que caen sobre la misma línea (error < 0,02 mm) ----
+function simplifyGcode(text) {
+  const src = text.split(/\r\n|\r|\n/).map(s => s.trim()).filter(Boolean);
+  const out = []; let x = 0, y = 0, mode = 0, run = null;
+  const flush = () => {
+    if (!run) return;
+    const p = run.pts, keep = []; let a = 0;
+    for (let j = 2; j < p.length; j++) {
+      let ok = j - a <= 400;
+      for (let k = a + 1; ok && k < j; k++) if (pointSegDist(p[k], p[a], p[j]) > 0.02) ok = false;
+      if (!ok) { keep.push(p[j - 1]); a = j - 1; }
+    }
+    if (p.length > 1) keep.push(p[p.length - 1]);
+    keep.forEach((q, i) => out.push({ b: "G1X" + q[0].toFixed(3) + "Y" + q[1].toFixed(3) + (i === 0 && run.f ? "F" + run.f : "") }));
+    run = null;
+  };
+  for (const s of src) {
+    if (!/^N\d+/.test(s)) { flush(); out.push({ raw: s }); continue; }
+    const body = s.replace(/^N\d+/, ""), w = {};
+    for (const [, k, v] of body.matchAll(/([A-Z])(-?[\d.]+)/g)) if (!(k in w)) w[k] = v;
+    const g = body.match(/G0?([0-3])(?!\d)/); if (g && !/G28|G91/.test(body)) mode = +g[1];
+    const onlyXY = ("X" in w || "Y" in w) && !("Z" in w) && !("I" in w) && !("J" in w) && !/[MTS]\d/.test(body) && !/G(?!0?1(?!\d))\d/.test(body);
+    const nx = "X" in w ? parseFloat(w.X) : x, ny = "Y" in w ? parseFloat(w.Y) : y;
+    if (mode === 1 && onlyXY && !/G28|G91/.test(body)) {
+      if (!run) run = { pts: [[x, y]], f: w.F || null };
+      run.pts.push([nx, ny]);
+    } else { flush(); out.push({ b: body }); }
+    if (!/G28|G91/.test(body)) { x = nx; y = ny; }
+  }
+  flush();
+  return out;
+}
+// ---- partir: programas de hasta "max" líneas, todos con el mismo cero ----
+function splitGcode(items, max) {
+  const isPierce = b => /^G0?1Z0|M0?7(?!\d)/.test(b) || /G1Z-?0(\.0+)?(?!\d)/.test(b);
+  const isUp = b => /^G0Z|M0?8(?!\d)/.test(b);
+  const body = items.filter(i => i.b !== undefined).map(i => i.b);
+  let first = body.findIndex(isPierce); if (first < 0) first = body.length;
+  let h = first; while (h > 0 && !/^G0?0?X|^G0?0?Y|^G00?X|^G00?Y/.test(body[h - 1])) h--; if (h > 0) h--;
+  let lastUp = body.length - 1; while (lastUp > 0 && !isUp(body[lastUp])) lastUp--;
+  const header = body.slice(0, h), footer = body.slice(lastUp + 1), mid = body.slice(h, lastUp + 1);
+  const blocks = []; let cur = [];
+  for (const b of mid) { cur.push(b); if (isUp(b)) { blocks.push(cur); cur = []; } }
+  if (cur.length) blocks.push(cur);
+  const room = Math.max(50, max - header.length - footer.length - 4), parts = []; let p = [];
+  for (const bl of blocks) { if (p.length && p.length + bl.length > room) { parts.push(p); p = []; } p.push(...bl); }
+  if (p.length) parts.push(p);
+  const zm = mid.find(b => /^G0.*X.*Z|^G0.*Y.*Z/.test(b)), zs = zm && zm.match(/Z-?[\d.]+/)[0];
+  parts.forEach((pp, i) => { if (i && zs && /^G0/.test(pp[0]) && !/Z/.test(pp[0])) pp[0] += zs; });
+  return parts.map(pp => { let n = 10; return ["%", ":1248", ...[...header, ...pp, ...footer].map(b => "N" + (n += 10) + b)].join("\r\n") + "\r\n"; });
+}
+const MAX_LINEAS = 4000;
+function doFixFile(f) {
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = async () => {
+    const src = String(rd.result), before = src.split(/\r\n|\r|\n/).filter(s => s.trim()).length;
+    const r = fixGcode(src);
+    const items = simplifyGcode(r.text);
+    const parts = splitGcode(items, MAX_LINEAS);
+    const base = f.name.replace(/\.[^.]*$/, "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w\-.]+/g, "_").toUpperCase().slice(0, 20);
+    const after = parts.reduce((a, t) => a + t.split("\r\n").length - 1, 0);
+    let m = before + " líneas → " + after + (r.n ? " (" + r.n + " curvas gigantes pasadas a recta)" : "") + ". ";
+    m += parts.length > 1 ? "Quedó partido en " + parts.length + " programas con el mismo cero: cortalos en orden sin mover la chapa." : "Entra en un solo programa.";
+    $("fixMsg").textContent = m;
+    for (let i = 0; i < parts.length; i++) {
+      const name = parts.length > 1 ? base + "_" + (i + 1) + ".TXT" : base + "_OK.TXT";
+      await saveText(name, parts[i], { set textContent(v) { $("fixMsg").textContent = m + " " + v; } });
+    }
+  };
+  rd.readAsText(f);
 }
 async function doCopy() {
   try { await navigator.clipboard.writeText(state.code); msg("Código copiado (" + state.code.split("\r\n").length + " líneas)."); }
@@ -1289,6 +1413,11 @@ $("step").addEventListener("input", e => { state.step = +e.target.value; stepLab
 $("playBtn").addEventListener("click", play);
 $("dlBtn").addEventListener("click", doDownload);
 $("copyBtn").addEventListener("click", doCopy);
+$("pedidoBtn").addEventListener("click", () => doPedido("PEDIDO_CORREGIDO.TXT"));
+$("muestraBtn").addEventListener("click", () => doPedido("MUESTRA_CURVA_5200.TXT"));
+$("chapa1Btn").addEventListener("click", () => doPedido("CHAPA1_116_PIEZAS.TXT"));
+$("chapa2Btn").addEventListener("click", () => doPedido("CHAPA2_55_PIEZAS.TXT"));
+$("fixInput").addEventListener("change", e => { doFixFile(e.target.files[0]); e.target.value = ""; });
 new ResizeObserver(() => draw()).observe($("canvasBox"));
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
 new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
@@ -1298,5 +1427,4 @@ try { if (localStorage.getItem("dxf2cnc_tab") === "chat") showTab("chat"); } cat
 updateUI();
 loadText(SAMPLE_DXF, SAMPLE_NAME, true);
 </script>
-
 </body></html>
