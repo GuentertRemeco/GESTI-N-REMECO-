@@ -1217,6 +1217,7 @@ async function doPedido(name = "PEDIDO_CORREGIDO.TXT") {
   catch (e) { $("fixMsg").textContent = "No se pudo cargar el archivo. Probá de nuevo."; }
 }
 // ---- achicar: junta tramos rectos seguidos que caen sobre la misma línea (error < 0,02 mm) ----
+let TOL_S = 0.02;
 function simplifyGcode(text) {
   const src = text.split(/\r\n|\r|\n/).map(s => s.trim()).filter(Boolean);
   const out = []; let x = 0, y = 0, mode = 0, run = null;
@@ -1225,7 +1226,7 @@ function simplifyGcode(text) {
     const p = run.pts, keep = []; let a = 0;
     for (let j = 2; j < p.length; j++) {
       let ok = j - a <= 400;
-      for (let k = a + 1; ok && k < j; k++) if (pointSegDist(p[k], p[a], p[j]) > 0.02) ok = false;
+      for (let k = a + 1; ok && k < j; k++) if (pointSegDist(p[k], p[a], p[j]) > TOL_S) ok = false;
       if (!ok) { keep.push(p[j - 1]); a = j - 1; }
     }
     if (p.length > 1) keep.push(p[p.length - 1]);
@@ -1274,12 +1275,19 @@ function doFixFile(f) {
   rd.onload = async () => {
     const src = String(rd.result), before = src.split(/\r\n|\r|\n/).filter(s => s.trim()).length;
     const r = fixGcode(src);
-    const items = simplifyGcode(r.text);
-    const parts = splitGcode(items, MAX_LINEAS);
+    // un solo programa: se va aflojando la tolerancia hasta que entre (máx. 0,5 mm, menos que el ancho del corte)
+    let parts, tolUsed;
+    for (const t of [0.02, 0.05, 0.1, 0.2, 0.3, 0.5]) {
+      TOL_S = t; tolUsed = t;
+      parts = splitGcode(simplifyGcode(r.text), 1e9);
+      if (parts[0].split("\r\n").length - 1 <= MAX_LINEAS) break;
+    }
+    if (parts[0].split("\r\n").length - 1 > MAX_LINEAS) parts = splitGcode(simplifyGcode(r.text), MAX_LINEAS);
+    TOL_S = 0.02;
     const base = f.name.replace(/\.[^.]*$/, "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w\-.]+/g, "_").toUpperCase().slice(0, 20);
     const after = parts.reduce((a, t) => a + t.split("\r\n").length - 1, 0);
     let m = before + " líneas → " + after + (r.n ? " (" + r.n + " curvas gigantes pasadas a recta)" : "") + ". ";
-    m += parts.length > 1 ? "Quedó partido en " + parts.length + " programas con el mismo cero: cortalos en orden sin mover la chapa." : "Entra en un solo programa.";
+    m += parts.length > 1 ? "No entraba ni achicándolo: quedó partido en " + parts.length + " programas con el mismo cero, cortalos en orden sin mover la chapa." : "Listo en un solo programa (diferencia máxima " + String(tolUsed).replace(".", ",") + " mm).";
     $("fixMsg").textContent = m;
     for (let i = 0; i < parts.length; i++) {
       const name = parts.length > 1 ? base + "_" + (i + 1) + ".TXT" : base + "_OK.TXT";
