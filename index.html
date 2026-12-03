@@ -1091,7 +1091,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v142';
+const VERSION='v143';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -4271,6 +4271,13 @@ function verCliente(i){
 function parseCoords(txt){
   let t=String(txt||'').trim().replace(/[′’‘`´]/g,"'").replace(/[″”“]/g,'"').replace(/''/g,'"').replace(/º|˚/g,'°');
   if(!t)return null;
+  // Link de Google Maps (el que se comparte): saca las coordenadas del pin
+  if(/(google\.[a-z.]+\/maps|maps\.google|\/maps\/)/i.test(t)){
+    let u=t;try{u=decodeURIComponent(t);}catch(e){}
+    const pats=[/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,/[?&](?:q|ll|query|destination|daddr)=(-?\d+(?:\.\d+)?)[, +](-?\d+(?:\.\d+)?)/,/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/];
+    for(const p of pats){const mm=u.match(p);if(mm){const la=parseFloat(mm[1]),ln=parseFloat(mm[2]);if(Math.abs(la)<=90&&Math.abs(ln)<=180)return{lat:la,lng:ln};}}
+    return null;
+  }
   const ok=(la,ln)=>(isFinite(la)&&isFinite(ln)&&Math.abs(la)<=90&&Math.abs(ln)<=180)?{lat:la,lng:ln}:null;
   const dms=/(\d{1,3})\s*°\s*(?:(\d{1,2})\s*'\s*)?(?:(\d{1,2}(?:[.,]\d+)?)\s*"\s*)?([NSEWOnsewo])/g;
   const h=[];let m;
@@ -4283,6 +4290,12 @@ function parseCoords(txt){
   const d=t.match(/^(-?\d{1,3}(?:[.,]\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:[.,]\d+)?)$/);
   if(d)return ok(parseFloat(d[1].replace(',','.')),parseFloat(d[2].replace(',','.')));
   return null;
+}
+// Los links cortos (maps.app.goo.gl) solo se pueden abrir desde el navegador
+function avisoLinkCorto(txt){
+  if(!/(maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(txt||''))return false;
+  toast('Ese es un link corto de Google Maps y no lo puedo abrir desde acá. Abrilo, tocá el punto en el mapa y copiá los números de arriba (o el link largo de la barra), y pegalos acá.',9000);
+  return true;
 }
 // Pone nombre a unas coordenadas (si Google responde); si no, deja los numeros
 function nombreDeCoords(c,cb){
@@ -4302,6 +4315,7 @@ function buscarLocalidad(){
   const inp=document.getElementById('f-localidad');if(!inp)return;
   const txt=(inp.value||'').trim();
   if(!txt){toast('Escribí una localidad primero');return;}
+  if(avisoLinkCorto(txt))return;
   const co=parseCoords(txt);
   if(co){
     modalLat=co.lat;modalLng=co.lng;
@@ -5512,6 +5526,7 @@ function calcBuscarLoc(){
   const inp=document.getElementById('calc-loc'),txt=(inp.value||'').trim();
   if(!txt){toast('Escribí la localidad primero');return;}
   if(typeof google==='undefined'||!google.maps||!google.maps.Geocoder){toast('El mapa todavía no cargó, esperá unos segundos');return;}
+  if(avisoLinkCorto(txt))return;
   const co=parseCoords(txt);
   if(co){nombreDeCoords(co,n=>{inp.value=n;calcFijarDestino(n,co.lat,co.lng);});return;}
   new google.maps.Geocoder().geocode({address:txt,componentRestrictions:{country:'AR'}},(res,status)=>{
