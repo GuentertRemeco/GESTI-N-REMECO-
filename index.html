@@ -1091,7 +1091,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v141';
+const VERSION='v142';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -4266,6 +4266,35 @@ function verCliente(i){
     ${cv.map(v=>`<div class="pend-row" onclick="verVenta('${v.id}')"><div class="pc-info"><div class="pc-cli">${paradaTexto(v)}</div><div class="pc-sub">${esc(v.localidad)} · ${fFecha(v.fecha_entrega)}</div></div><div style="text-align:right">${eTag(v.estado)}<div style="font-size:.78rem;font-weight:700;color:var(--gold);margin-top:4px">${v.precio?'$'+fNum(v.precio):''}</div></div></div>`).join('')}`;
 }
 
+// Entiende coordenadas pegadas tal cual las manda el cliente:
+// 32°57'52.0"S 59°34'32.6"W  o  -32.9644, -59.5757  (o con coma decimal)
+function parseCoords(txt){
+  let t=String(txt||'').trim().replace(/[′’‘`´]/g,"'").replace(/[″”“]/g,'"').replace(/''/g,'"').replace(/º|˚/g,'°');
+  if(!t)return null;
+  const ok=(la,ln)=>(isFinite(la)&&isFinite(ln)&&Math.abs(la)<=90&&Math.abs(ln)<=180)?{lat:la,lng:ln}:null;
+  const dms=/(\d{1,3})\s*°\s*(?:(\d{1,2})\s*'\s*)?(?:(\d{1,2}(?:[.,]\d+)?)\s*"\s*)?([NSEWOnsewo])/g;
+  const h=[];let m;
+  while((m=dms.exec(t))){
+    let v=parseInt(m[1])+(m[2]?parseInt(m[2])/60:0)+(m[3]?parseFloat(m[3].replace(',','.'))/3600:0);
+    const L=m[4].toUpperCase();if(L==='S'||L==='W'||L==='O')v=-v;
+    h.push({v,ns:(L==='N'||L==='S')});
+  }
+  if(h.length===2&&h[0].ns!==h[1].ns){const la=h.find(x=>x.ns),ln=h.find(x=>!x.ns);return ok(la.v,ln.v);}
+  const d=t.match(/^(-?\d{1,3}(?:[.,]\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:[.,]\d+)?)$/);
+  if(d)return ok(parseFloat(d[1].replace(',','.')),parseFloat(d[2].replace(',','.')));
+  return null;
+}
+// Pone nombre a unas coordenadas (si Google responde); si no, deja los numeros
+function nombreDeCoords(c,cb){
+  const fb=`${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`;
+  try{
+    new google.maps.Geocoder().geocode({location:c},(res,st)=>{
+      const r=st==='OK'&&res&&res[0];
+      const loc=r&&(res.find(x=>(x.types||[]).includes('locality'))||r);
+      cb(loc?loc.formatted_address.replace(/,\s*Argentina\s*$/i,''):fb);
+    });
+  }catch(e){cb(fb);}
+}
 // Busca la localidad escrita a mano. Es la salida cuando el autocompletado
 // de Google no muestra sugerencias (pasa si la Places API no está habilitada).
 function buscarLocalidad(){
@@ -4273,6 +4302,16 @@ function buscarLocalidad(){
   const inp=document.getElementById('f-localidad');if(!inp)return;
   const txt=(inp.value||'').trim();
   if(!txt){toast('Escribí una localidad primero');return;}
+  const co=parseCoords(txt);
+  if(co){
+    modalLat=co.lat;modalLng=co.lng;
+    const p=(typeof google!=='undefined'&&google.maps&&google.maps.LatLng)?new google.maps.LatLng(co.lat,co.lng):{lat:co.lat,lng:co.lng};
+    if(mapModal){mapModal.setCenter(p);mapModal.setZoom(13);}
+    if(modalMarker){modalMarker.setPosition(p);modalMarker.setVisible(true);}
+    toast('📍 Ubicación marcada en el mapa');
+    if(typeof google!=='undefined'&&google.maps&&google.maps.Geocoder)nombreDeCoords(co,n=>{if(inp.value.trim()===txt&&modalLat===co.lat)inp.value=n;});
+    return;
+  }
   if(typeof google==='undefined'||!google.maps||!google.maps.Geocoder){toast('El mapa todavía no cargó, esperá unos segundos');return;}
   const btn=document.getElementById('btnBuscarLoc');
   if(btn){btn.disabled=true;btn.textContent='…';}
@@ -5473,6 +5512,8 @@ function calcBuscarLoc(){
   const inp=document.getElementById('calc-loc'),txt=(inp.value||'').trim();
   if(!txt){toast('Escribí la localidad primero');return;}
   if(typeof google==='undefined'||!google.maps||!google.maps.Geocoder){toast('El mapa todavía no cargó, esperá unos segundos');return;}
+  const co=parseCoords(txt);
+  if(co){nombreDeCoords(co,n=>{inp.value=n;calcFijarDestino(n,co.lat,co.lng);});return;}
   new google.maps.Geocoder().geocode({address:txt,componentRestrictions:{country:'AR'}},(res,status)=>{
     if(status!=='OK'||!res||!res.length){toast(status==='ZERO_RESULTS'?`No encontré "${txt}". Probá agregando la provincia.`:'Google no pudo responder ('+status+')',6000);return;}
     const r=res[0],l=r.geometry.location;
