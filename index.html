@@ -196,9 +196,6 @@ tr:hover td{background:var(--bg3)}
 .mmhint{font-size:.68rem;color:var(--text3);margin-bottom:8px}
 .mact{display:flex;gap:8px;justify-content:flex-end;margin-top:13px}
 .modal .mact{position:sticky;bottom:-18px;margin:13px -18px -18px;padding:13px 18px;background:#15202e;border-top:1px solid var(--border);border-radius:0 0 14px 14px;z-index:5}
-.sug-fab{position:fixed;left:14px;bottom:calc(var(--bnav-h) + 14px);width:42px;height:42px;border-radius:50%;background:var(--bg3);border:1px solid var(--gold);color:var(--gold);display:none;align-items:center;justify-content:center;cursor:pointer;z-index:800;opacity:.85;box-shadow:0 3px 12px rgba(0,0,0,.45)}
-.sug-fab:active{background:var(--gold);color:#111820}
-@media(min-width:769px){.sug-fab{bottom:18px}}
 .sug-tipos{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .sug-t{background:var(--bg3);border:1px solid var(--border2);color:var(--text2);border-radius:20px;padding:6px 13px;font-size:.76rem;font-weight:700;font-family:inherit;cursor:pointer}
 .sug-t.on{background:var(--gold);border-color:var(--gold);color:#111820}
@@ -800,7 +797,6 @@ button{border:none;cursor:pointer;border-radius:7px;font-size:.78rem;font-weight
 </div>
 
 <!-- MODAL EDITAR VIAJE -->
-<button class="sug-fab" id="sugFab" onclick="abrirSugerencia()" title="Dejar una sugerencia"><span data-ico="estrella" style="width:20px;height:20px"></span></button>
 <div class="overlay" id="overlaySugerencia">
   <div class="modal-sm">
     <h2 style="font-size:.88rem;color:var(--gold);margin-bottom:4px">Dejá tu sugerencia</h2>
@@ -1095,7 +1091,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v138';
+const VERSION='v139';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -2501,7 +2497,6 @@ async function cargarDatos(){
   // renderViajes() de nuevo: la sección "tus clientes en viajes de otros" necesita fletesPublicos
   renderViajes();renderFpDisponibles();renderRankingInicio();
   if(!ve)await limpiarParadasHuerfanas();
-  const sf=document.getElementById('sugFab');if(sf)sf.style.display='flex';
   reenviarSugerencias();contarSugerencias();
   if(mapMapa)actMarkersMapa();
   setTimeout(()=>{completarKmFaltantes();},2500);
