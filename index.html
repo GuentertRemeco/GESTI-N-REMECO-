@@ -1091,7 +1091,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v139';
+const VERSION='v140';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -5635,8 +5635,12 @@ async function calcPDF(){
   parrafo('Le saluda atentamente :');
   y+=4;parrafo(calcPrev.firma||'Metalúrgica Remeco.');
   // Una hoja por silo con su foto
+  const fotosYa=new Set();
   for(const f of calcPrev.filas){
     if(!f.ref||!f.ref.imagen)continue;
+    const kf=f.silo.tipo+'|'+f.ref.modelo+'|'+(parseInt(f.silo.cono)||35);
+    if(fotosYa.has(kf))continue;
+    fotosYa.add(kf);
     const foto=await calcFotoSilo(f.ref.imagen,f.silo.cono);
     if(!foto)continue;
     d.addPage();
