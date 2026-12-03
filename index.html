@@ -1095,7 +1095,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v136';
+const VERSION='v137';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -5312,7 +5312,7 @@ function telPresupuesto(){return (miTelefono||'').trim()||TEL_FABRICA;}
 let calcSilos=[{tipo:'aereo',id:null,cono:35,fibra:false}];
 let calc={cliente:'',flete:false,modo:'direccion',km:null,loc:'',lat:null,lng:null,margen:0,iva:true};
 let calcPrev=null;
-const PAGOS_DEF='Pago 100 % contra entrega, mediante cheques a 0, 30, 60, 90, 120 o 150 días;Pago de contado.';
+const PAGOS_DEF='Pago 100 % contra entrega, mediante cheques a 0, 30, 60, 90 o 120 días;Pago de contado, 4% menos.';
 function calcModelos(tipo){return PRECIOS.filter(p=>p.tipo===tipo&&p.activo!==false);}
 function calcRef(s){return PRECIOS.find(p=>String(p.id)===String(s.id))||null;}
 function calcProdNombre(s){return s.tipo==='aereo'?'Silo Aéreo':'Autoconsumo';}
