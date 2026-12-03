@@ -1091,7 +1091,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v140';
+const VERSION='v141';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -5403,17 +5403,67 @@ function calcFleteDetalle(){
 }
 function calcFleteTotal(){
   const d=calcFleteDetalle();
-  return d?d.total:0;
+  if(!d)return 0;
+  const vc=calcViajeAplica();
+  return vc?Math.min(d.total,vc.costo):d.total;
+}
+// ── FLETE COMPARTIDO CON UN VIAJE YA PROGRAMADO ───────────────
+// Si hay un viaje futuro que pasa cerca, el flete se reparte con los
+// otros clientes. Nunca cuesta mas que el flete normal: solo se aplica
+// cuando sale mas barato, y vale hasta la fecha de salida del viaje.
+let calcViajeOpc=null,calcViajeSig='',calcViajeOn=true,calcViajeTimer=null;
+function calcViajeAplica(){
+  const d=calc.flete&&calc.km?calcFleteDetalle():null;
+  if(!calcViajeOn||!calcViajeOpc||!d)return null;
+  return calcViajeOpc.costo<d.total?calcViajeOpc:null;
+}
+function calcFleteDetalleBase(){return calcFleteDetalle();}
+function calcViajeToggle(v){calcViajeOn=!!v;calcPintarResumen();}
+function calcViajeBuscar(){
+  clearTimeout(calcViajeTimer);
+  calcViajeTimer=setTimeout(calcViajeBuscarYa,500);
+}
+async function calcViajeBuscarYa(){
+  if(!calc.flete||!calc.km||calc.lat==null||typeof google==='undefined'||!google.maps||!google.maps.DirectionsService)return;
+  const cargados=calcSilosCargados();if(!cargados.length)return;
+  const silos=cargados.map(s=>({prod:calcProdNombre(s),modelo:calcModeloStr(s),cantidad:1,lat:calc.lat,lng:calc.lng,nombre:calc.cliente||'Presupuesto'}));
+  const sig=calc.lat+','+calc.lng+'|'+silos.map(s=>s.prod+s.modelo).join(';');
+  if(sig===calcViajeSig)return;
+  calcViajeSig=sig;calcViajeOpc=null;
+  try{
+    const hoy=new Date().toISOString().split('T')[0];
+    const trips=[...new Map([...viajesData,...fletesPublicos].map(v=>[v.id,v])).values()]
+      .filter(v=>v.fecha&&v.fecha>=hoy&&!viajeEntregado(v));
+    let mejor=null;
+    for(const vj of trips){
+      const paradas=parsePar(vj.paradas_snap).filter(x=>x.lat&&x.lng);
+      if(!paradas.length)continue;
+      const path=[{lat:FAB_LAT,lng:FAB_LNG},...paradas.map(x=>({lat:parseFloat(x.lat),lng:parseFloat(x.lng)}))];
+      let far=path[0],mx=-1;path.forEach(p=>{const dd=distKm(FAB_LAT,FAB_LNG,p.lat,p.lng);if(dd>mx){mx=dd;far=p;}});
+      const lateral=distAlPath(calc.lat,calc.lng,path),ade=distKm(far.lat,far.lng,calc.lat,calc.lng);
+      if(!(lateral<=RADIO_COSTADO*2.5||ade<=RADIO_ADELANTE))continue;
+      const o=await armarOpcionRuta(paradas,silos);if(!o)continue;
+      const kmOrig=parseFloat(vj.km_real)||null;
+      if(kmOrig!=null&&o.km-kmOrig>DESVIO_MAX)continue;
+      if(!mejor||o.userCost<mejor.costo)mejor={costo:o.userCost,fecha:vj.fecha,nombre:vj.nombre};
+    }
+    if(sig===calcViajeSig){calcViajeOpc=mejor;}
+  }catch(e){calcViajeOpc=null;}
+  calcPintarResumen();
 }
 function calcPintarResumen(){
   const el=document.getElementById('calc-resumen');if(!el)return;
+  if(calc.flete&&calc.km&&calc.lat!=null)calcViajeBuscar();
   const lineas=calcSilosCargados().map(calcPrecioLinea).filter(Boolean);
   if(!lineas.length){el.innerHTML='<div style="color:var(--text3);text-align:center;padding:6px">Elegí la capacidad y acá aparece el precio.</div>';return;}
   const sub=lineas.reduce((a,l)=>a+l.ars,0),fl=calcFleteTotal();
   el.innerHTML=lineas.map(l=>`<div class="calc-rrow"><span>${esc(calcProdNombre(l.silo))} ${esc(l.ref.modelo)}${l.silo.tipo==='aereo'?' · cono '+l.silo.cono+'°':''}${(calcFibraAplica(l.silo)&&l.silo.fibra)?' · base de fibra':''}</span><span>${fPesos(l.ars)}</span></div>`).join('')
     +(calc.flete?(()=>{
       const d=calc.km?calcFleteDetalle():null;
-      return`<div class="calc-rrow"><span>Flete${calc.km?' ('+calc.km+' km)':''}</span><span>${calc.km?fPesos(fl):'<span style="color:var(--text3)">falta la distancia</span>'}</span></div>`
+      const vcAll=calcViajeOpc,base=calc.km?calcFleteDetalleBase():null;
+      const vcOk=vcAll&&base&&vcAll.costo<base.total;
+      const vcBox=vcOk?`<div style="background:#0d2e18;border:1px solid #2a8c50;border-radius:8px;padding:7px 9px;margin:4px 0;font-size:.7rem;color:var(--text2)"><label style="display:flex;gap:7px;align-items:flex-start;cursor:pointer"><input type="checkbox" ${calcViajeOn?'checked':''} onchange="calcViajeToggle(this.checked)" style="margin-top:2px"/><span>🚚 Hay un viaje programado que pasa cerca (${esc(vcAll.nombre||'')}, sale el ${fFecha(vcAll.fecha)}).<br><b style="color:var(--green)">Flete ${fPesos(vcAll.costo)}</b> si se confirma hasta esa fecha; después ${fPesos(base.total)}.</span></label></div>`:'';
+      return vcBox+`<div class="calc-rrow"><span>Flete${calc.km?' ('+calc.km+' km)':''}</span><span>${calc.km?fPesos(fl):'<span style="color:var(--text3)">falta la distancia</span>'}</span></div>`
         +((d&&d.llena)?`<div style="font-size:.66rem;color:var(--text3);text-align:right;margin-top:-2px">${d.veh==='camion'?(d.vehiculos>1?d.vehiculos+' camiones':'1 camión'):(d.vehiculos>1?d.vehiculos+' camionetas':'1 camioneta')} completo${d.vehiculos>1?'s':''} · se cobra el vehículo</div>`:'');
     })():'')
     +`<div class="calc-rrow" style="border-top:1px solid var(--border);margin-top:5px;padding-top:7px;font-weight:800"><span>Total</span><span style="color:var(--gold)">${fPesos(sub+fl)}</span></div>
@@ -5447,6 +5497,7 @@ function calcFijarDestino(nombre,lat,lng){
   });
 }
 function calcResetear(){
+  calcViajeOpc=null;calcViajeSig='';calcViajeOn=true;
   calcSilos=[{tipo:'aereo',id:null,cono:35,fibra:false}];
   calc={cliente:'',flete:false,modo:'direccion',km:null,loc:'',lat:null,lng:null,margen:0,iva:true};
   ['calc-cliente','calc-loc'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
@@ -5469,7 +5520,7 @@ function calcVistaPrevia(){
     filas:lineas.map(l=>({desc:l.descripcion,importe:l.ars,ref:l.ref,silo:l.silo})),
     extraDesc:'',extraImporte:0,
     flete:calcFleteTotal(),
-    detalles:[calc.flete?'El precio incluye el flete':'El precio no incluye el flete','Montaje incluido',calc.iva?`Incluye IVA ${iva}%`:'Precios sin IVA'].join(';'),
+    detalles:[calc.flete?'El precio incluye el flete':'El precio no incluye el flete',...(()=>{const vc=calcViajeAplica(),bd=calcFleteDetalle();return vc&&bd?[`Flete con viaje programado: válido si se confirma hasta el ${fFecha(vc.fecha)}. Después el flete es de ${fPesos(bd.total)}`]:[];})(),'Montaje incluido',calc.iva?`Incluye IVA ${iva}%`:'Precios sin IVA'].join(';'),
     materiales:'',
     pagos:PAGOS_DEF,
     plazo:cfgNum('entrega_dias',15),
