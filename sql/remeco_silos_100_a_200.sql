@@ -28,5 +28,5 @@ insert into precios (tipo,modelo,usd,orden,descripciones,imagen) values ('aereo'
 on conflict (tipo,modelo) do update set usd=excluded.usd, descripciones=excluded.descripciones, imagen=coalesce(excluded.imagen,precios.imagen), orden=excluded.orden;
 insert into precios (tipo,modelo,usd,orden,descripciones,imagen) values ('aereo','175tn',13600,17,'{"35": "Silo base aérea 175 tn, diámetro 6.20 mts, altura 9.6 mts, 6 filas de chapas de alto y 6 chapas de 11 pies la vuelta"}'::jsonb,null)
 on conflict (tipo,modelo) do update set usd=excluded.usd, descripciones=excluded.descripciones, imagen=coalesce(excluded.imagen,precios.imagen), orden=excluded.orden;
-insert into precios (tipo,modelo,usd,orden,descripciones,imagen) values ('aereo','200tn',15000,18,'{"35": "Silo base aérea 200 tn, diámetro 6.20 mts, altura 10.6 mts, 7 filas de chapas de alto y 6 chapas de 11 pies la vuelta"}'::jsonb,null)
+insert into precios (tipo,modelo,usd,orden,descripciones,imagen) values ('aereo','200tn',15000,18,'{"35": "Silo base aérea 200 tn, diámetro 6.20 mts, altura 10.6 mts, 7 filas de chapas de alto y 6 chapas de 11 pies la vuelta"}'::jsonb,'img/silos/aereo-200tn.jpg')
 on conflict (tipo,modelo) do update set usd=excluded.usd, descripciones=excluded.descripciones, imagen=coalesce(excluded.imagen,precios.imagen), orden=excluded.orden;

@@ -1095,7 +1095,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v134';
+const VERSION='v136';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -5531,6 +5531,22 @@ function calcPintarHoja(){
 // El PDF se arma como archivo PDF de verdad (jsPDF). Antes se abria una
 // pestana nueva y se imprimia desde el navegador: en el celular no se podia
 // volver atras y Safari le metia la direccion de la pagina al pie.
+// Cuanto mide la foto en la hoja y cuanto se corre para quedar centrada. Antes
+// se la estiraba al ancho de la hoja y se recortaba el alto, asi que una foto
+// vertical salia aplastada.
+function fotoEnHoja(foto,anchoMax,altoMax){
+  let w=anchoMax,h=w*foto.h/foto.w;
+  if(h>altoMax){h=altoMax;w=h*foto.w/foto.h;}
+  return{w,h,dx:(anchoMax-w)/2};
+}
+async function calcFotoSilo(src,cono){
+  const c=parseInt(cono)||35;
+  if(c!==35&&/\.jpg$/i.test(src||'')){
+    const esp=await calcImagenDataURL(src.replace(/\.jpg$/i,'-c'+c+'.jpg'));
+    if(esp)return esp;
+  }
+  return calcImagenDataURL(src);
+}
 function calcImagenDataURL(src){
   return new Promise(resolve=>{
     const im=new Image();
@@ -5618,13 +5634,13 @@ async function calcPDF(){
   // Una hoja por silo con su foto
   for(const f of calcPrev.filas){
     if(!f.ref||!f.ref.imagen)continue;
-    const foto=await calcImagenDataURL(f.ref.imagen);
+    const foto=await calcFotoSilo(f.ref.imagen,f.silo.cono);
     if(!foto)continue;
     d.addPage();
     d.setFont('helvetica','bold').setFontSize(13)
       .text(`${f.silo.tipo==='aereo'?'Silo Base Aérea':'Comedero'} ${f.ref.modelo}`,M,M+4);
-    const w=UTIL,h=w*foto.h/foto.w;
-    d.addImage(foto.url,'JPEG',M,M+10,w,Math.min(h,240));
+    const fh=fotoEnHoja(foto,UTIL,240);
+    d.addImage(foto.url,'JPEG',M+fh.dx,M+10,fh.w,fh.h);
   }
   const nombre=`Presupuesto Remeco${calc.cliente?' - '+calc.cliente:''}.pdf`;
   d.save(nombre);
