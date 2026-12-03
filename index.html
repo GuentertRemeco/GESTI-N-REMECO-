@@ -1091,7 +1091,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v139';
+const VERSION='v144';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -4266,6 +4266,54 @@ function verCliente(i){
     ${cv.map(v=>`<div class="pend-row" onclick="verVenta('${v.id}')"><div class="pc-info"><div class="pc-cli">${paradaTexto(v)}</div><div class="pc-sub">${esc(v.localidad)} · ${fFecha(v.fecha_entrega)}</div></div><div style="text-align:right">${eTag(v.estado)}<div style="font-size:.78rem;font-weight:700;color:var(--gold);margin-top:4px">${v.precio?'$'+fNum(v.precio):''}</div></div></div>`).join('')}`;
 }
 
+// Entiende coordenadas pegadas tal cual las manda el cliente:
+// 32°57'52.0"S 59°34'32.6"W  o  -32.9644, -59.5757  (o con coma decimal)
+function parseCoords(txt){
+  let t=String(txt||'').trim().replace(/[′’‘`´]/g,"'").replace(/[″”“]/g,'"').replace(/''/g,'"').replace(/º|˚/g,'°');
+  if(!t)return null;
+  // Link de Google Maps (el que se comparte): saca las coordenadas del pin
+  if(/(google\.[a-z.]+\/maps|maps\.google|\/maps\/)/i.test(t)){
+    let u=t;try{u=decodeURIComponent(t);}catch(e){}
+    const pats=[/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,/[?&](?:q|ll|query|destination|daddr)=(-?\d+(?:\.\d+)?)[, +](-?\d+(?:\.\d+)?)/,/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/];
+    for(const p of pats){const mm=u.match(p);if(mm){const la=parseFloat(mm[1]),ln=parseFloat(mm[2]);if(Math.abs(la)<=90&&Math.abs(ln)<=180)return{lat:la,lng:ln};}}
+    return null;
+  }
+  const ok=(la,ln)=>(isFinite(la)&&isFinite(ln)&&Math.abs(la)<=90&&Math.abs(ln)<=180)?{lat:la,lng:ln}:null;
+  const dms=/(\d{1,3})\s*°\s*(?:(\d{1,2})\s*'\s*)?(?:(\d{1,2}(?:[.,]\d+)?)\s*"\s*)?([NSEWOnsewo])/g;
+  const h=[];let m;
+  while((m=dms.exec(t))){
+    let v=parseInt(m[1])+(m[2]?parseInt(m[2])/60:0)+(m[3]?parseFloat(m[3].replace(',','.'))/3600:0);
+    const L=m[4].toUpperCase();if(L==='S'||L==='W'||L==='O')v=-v;
+    h.push({v,ns:(L==='N'||L==='S')});
+  }
+  if(h.length===2&&h[0].ns!==h[1].ns){const la=h.find(x=>x.ns),ln=h.find(x=>!x.ns);return ok(la.v,ln.v);}
+  const d=t.match(/^(-?\d{1,3}(?:[.,]\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:[.,]\d+)?)$/);
+  if(d)return ok(parseFloat(d[1].replace(',','.')),parseFloat(d[2].replace(',','.')));
+  return null;
+}
+// Los links cortos (maps.app.goo.gl) solo se pueden abrir desde el navegador
+function avisoLinkCorto(txt){
+  if(!/(maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(txt||''))return false;
+  toast('Ese es un link corto de Google Maps y no lo puedo abrir desde acá. Abrilo, tocá el punto en el mapa y copiá los números de arriba (o el link largo de la barra), y pegalos acá.',9000);
+  return true;
+}
+// Pone nombre a unas coordenadas (si Google responde); si no, deja los numeros
+function nombreDeCoords(c,cb){
+  const fb=`${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`;
+  try{
+    new google.maps.Geocoder().geocode({location:c},(res,st)=>{
+      const r=st==='OK'&&res&&res[0];
+      if(!r){cb(fb);return;}
+      // Se arma "Localidad, Provincia": la provincia va al final porque de ahi
+      // se saca en que provincia se vende mas
+      const comp=(tipo)=>{for(const x of res){const k=(x.address_components||[]).find(a=>(a.types||[]).includes(tipo));if(k)return k.long_name;}return'';};
+      const prov=comp('administrative_area_level_1');
+      const loc=comp('locality')||comp('administrative_area_level_2')||comp('sublocality');
+      if(prov)cb((loc&&loc!==prov?loc+', ':'')+prov);
+      else cb(r.formatted_address.replace(/,\s*Argentina\s*$/i,''));
+    });
+  }catch(e){cb(fb);}
+}
 // Busca la localidad escrita a mano. Es la salida cuando el autocompletado
 // de Google no muestra sugerencias (pasa si la Places API no está habilitada).
 function buscarLocalidad(){
@@ -4273,6 +4321,17 @@ function buscarLocalidad(){
   const inp=document.getElementById('f-localidad');if(!inp)return;
   const txt=(inp.value||'').trim();
   if(!txt){toast('Escribí una localidad primero');return;}
+  if(avisoLinkCorto(txt))return;
+  const co=parseCoords(txt);
+  if(co){
+    modalLat=co.lat;modalLng=co.lng;
+    const p=(typeof google!=='undefined'&&google.maps&&google.maps.LatLng)?new google.maps.LatLng(co.lat,co.lng):{lat:co.lat,lng:co.lng};
+    if(mapModal){mapModal.setCenter(p);mapModal.setZoom(13);}
+    if(modalMarker){modalMarker.setPosition(p);modalMarker.setVisible(true);}
+    toast('📍 Ubicación marcada en el mapa');
+    if(typeof google!=='undefined'&&google.maps&&google.maps.Geocoder)nombreDeCoords(co,n=>{if(inp.value.trim()===txt&&modalLat===co.lat)inp.value=n;});
+    return;
+  }
   if(typeof google==='undefined'||!google.maps||!google.maps.Geocoder){toast('El mapa todavía no cargó, esperá unos segundos');return;}
   const btn=document.getElementById('btnBuscarLoc');
   if(btn){btn.disabled=true;btn.textContent='…';}
@@ -5403,17 +5462,67 @@ function calcFleteDetalle(){
 }
 function calcFleteTotal(){
   const d=calcFleteDetalle();
-  return d?d.total:0;
+  if(!d)return 0;
+  const vc=calcViajeAplica();
+  return vc?Math.min(d.total,vc.costo):d.total;
+}
+// ── FLETE COMPARTIDO CON UN VIAJE YA PROGRAMADO ───────────────
+// Si hay un viaje futuro que pasa cerca, el flete se reparte con los
+// otros clientes. Nunca cuesta mas que el flete normal: solo se aplica
+// cuando sale mas barato, y vale hasta la fecha de salida del viaje.
+let calcViajeOpc=null,calcViajeSig='',calcViajeOn=true,calcViajeTimer=null;
+function calcViajeAplica(){
+  const d=calc.flete&&calc.km?calcFleteDetalle():null;
+  if(!calcViajeOn||!calcViajeOpc||!d)return null;
+  return calcViajeOpc.costo<d.total?calcViajeOpc:null;
+}
+function calcFleteDetalleBase(){return calcFleteDetalle();}
+function calcViajeToggle(v){calcViajeOn=!!v;calcPintarResumen();}
+function calcViajeBuscar(){
+  clearTimeout(calcViajeTimer);
+  calcViajeTimer=setTimeout(calcViajeBuscarYa,500);
+}
+async function calcViajeBuscarYa(){
+  if(!calc.flete||!calc.km||calc.lat==null||typeof google==='undefined'||!google.maps||!google.maps.DirectionsService)return;
+  const cargados=calcSilosCargados();if(!cargados.length)return;
+  const silos=cargados.map(s=>({prod:calcProdNombre(s),modelo:calcModeloStr(s),cantidad:1,lat:calc.lat,lng:calc.lng,nombre:calc.cliente||'Presupuesto'}));
+  const sig=calc.lat+','+calc.lng+'|'+silos.map(s=>s.prod+s.modelo).join(';');
+  if(sig===calcViajeSig)return;
+  calcViajeSig=sig;calcViajeOpc=null;
+  try{
+    const hoy=new Date().toISOString().split('T')[0];
+    const trips=[...new Map([...viajesData,...fletesPublicos].map(v=>[v.id,v])).values()]
+      .filter(v=>v.fecha&&v.fecha>=hoy&&!viajeEntregado(v));
+    let mejor=null;
+    for(const vj of trips){
+      const paradas=parsePar(vj.paradas_snap).filter(x=>x.lat&&x.lng);
+      if(!paradas.length)continue;
+      const path=[{lat:FAB_LAT,lng:FAB_LNG},...paradas.map(x=>({lat:parseFloat(x.lat),lng:parseFloat(x.lng)}))];
+      let far=path[0],mx=-1;path.forEach(p=>{const dd=distKm(FAB_LAT,FAB_LNG,p.lat,p.lng);if(dd>mx){mx=dd;far=p;}});
+      const lateral=distAlPath(calc.lat,calc.lng,path),ade=distKm(far.lat,far.lng,calc.lat,calc.lng);
+      if(!(lateral<=RADIO_COSTADO*2.5||ade<=RADIO_ADELANTE))continue;
+      const o=await armarOpcionRuta(paradas,silos);if(!o)continue;
+      const kmOrig=parseFloat(vj.km_real)||null;
+      if(kmOrig!=null&&o.km-kmOrig>DESVIO_MAX)continue;
+      if(!mejor||o.userCost<mejor.costo)mejor={costo:o.userCost,fecha:vj.fecha,nombre:vj.nombre};
+    }
+    if(sig===calcViajeSig){calcViajeOpc=mejor;}
+  }catch(e){calcViajeOpc=null;}
+  calcPintarResumen();
 }
 function calcPintarResumen(){
   const el=document.getElementById('calc-resumen');if(!el)return;
+  if(calc.flete&&calc.km&&calc.lat!=null)calcViajeBuscar();
   const lineas=calcSilosCargados().map(calcPrecioLinea).filter(Boolean);
   if(!lineas.length){el.innerHTML='<div style="color:var(--text3);text-align:center;padding:6px">Elegí la capacidad y acá aparece el precio.</div>';return;}
   const sub=lineas.reduce((a,l)=>a+l.ars,0),fl=calcFleteTotal();
   el.innerHTML=lineas.map(l=>`<div class="calc-rrow"><span>${esc(calcProdNombre(l.silo))} ${esc(l.ref.modelo)}${l.silo.tipo==='aereo'?' · cono '+l.silo.cono+'°':''}${(calcFibraAplica(l.silo)&&l.silo.fibra)?' · base de fibra':''}</span><span>${fPesos(l.ars)}</span></div>`).join('')
     +(calc.flete?(()=>{
       const d=calc.km?calcFleteDetalle():null;
-      return`<div class="calc-rrow"><span>Flete${calc.km?' ('+calc.km+' km)':''}</span><span>${calc.km?fPesos(fl):'<span style="color:var(--text3)">falta la distancia</span>'}</span></div>`
+      const vcAll=calcViajeOpc,base=calc.km?calcFleteDetalleBase():null;
+      const vcOk=vcAll&&base&&vcAll.costo<base.total;
+      const vcBox=vcOk?`<div style="background:#0d2e18;border:1px solid #2a8c50;border-radius:8px;padding:7px 9px;margin:4px 0;font-size:.7rem;color:var(--text2)"><label style="display:flex;gap:7px;align-items:flex-start;cursor:pointer"><input type="checkbox" ${calcViajeOn?'checked':''} onchange="calcViajeToggle(this.checked)" style="margin-top:2px"/><span>🚚 Hay un viaje programado que pasa cerca (${esc(vcAll.nombre||'')}, sale el ${fFecha(vcAll.fecha)}).<br><b style="color:var(--green)">Flete ${fPesos(vcAll.costo)}</b> si se confirma hasta esa fecha; después ${fPesos(base.total)}.</span></label></div>`:'';
+      return vcBox+`<div class="calc-rrow"><span>Flete${calc.km?' ('+calc.km+' km)':''}</span><span>${calc.km?fPesos(fl):'<span style="color:var(--text3)">falta la distancia</span>'}</span></div>`
         +((d&&d.llena)?`<div style="font-size:.66rem;color:var(--text3);text-align:right;margin-top:-2px">${d.veh==='camion'?(d.vehiculos>1?d.vehiculos+' camiones':'1 camión'):(d.vehiculos>1?d.vehiculos+' camionetas':'1 camioneta')} completo${d.vehiculos>1?'s':''} · se cobra el vehículo</div>`:'');
     })():'')
     +`<div class="calc-rrow" style="border-top:1px solid var(--border);margin-top:5px;padding-top:7px;font-weight:800"><span>Total</span><span style="color:var(--gold)">${fPesos(sub+fl)}</span></div>
@@ -5423,6 +5532,9 @@ function calcBuscarLoc(){
   const inp=document.getElementById('calc-loc'),txt=(inp.value||'').trim();
   if(!txt){toast('Escribí la localidad primero');return;}
   if(typeof google==='undefined'||!google.maps||!google.maps.Geocoder){toast('El mapa todavía no cargó, esperá unos segundos');return;}
+  if(avisoLinkCorto(txt))return;
+  const co=parseCoords(txt);
+  if(co){nombreDeCoords(co,n=>{inp.value=n;calcFijarDestino(n,co.lat,co.lng);});return;}
   new google.maps.Geocoder().geocode({address:txt,componentRestrictions:{country:'AR'}},(res,status)=>{
     if(status!=='OK'||!res||!res.length){toast(status==='ZERO_RESULTS'?`No encontré "${txt}". Probá agregando la provincia.`:'Google no pudo responder ('+status+')',6000);return;}
     const r=res[0],l=r.geometry.location;
@@ -5447,6 +5559,7 @@ function calcFijarDestino(nombre,lat,lng){
   });
 }
 function calcResetear(){
+  calcViajeOpc=null;calcViajeSig='';calcViajeOn=true;
   calcSilos=[{tipo:'aereo',id:null,cono:35,fibra:false}];
   calc={cliente:'',flete:false,modo:'direccion',km:null,loc:'',lat:null,lng:null,margen:0,iva:true};
   ['calc-cliente','calc-loc'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
@@ -5469,7 +5582,7 @@ function calcVistaPrevia(){
     filas:lineas.map(l=>({desc:l.descripcion,importe:l.ars,ref:l.ref,silo:l.silo})),
     extraDesc:'',extraImporte:0,
     flete:calcFleteTotal(),
-    detalles:[calc.flete?'El precio incluye el flete':'El precio no incluye el flete','Montaje incluido',calc.iva?`Incluye IVA ${iva}%`:'Precios sin IVA'].join(';'),
+    detalles:[calc.flete?'El precio incluye el flete':'El precio no incluye el flete',...(()=>{const vc=calcViajeAplica(),bd=calcFleteDetalle();return vc&&bd?[`Flete con viaje programado: válido si se confirma hasta el ${fFecha(vc.fecha)}. Después el flete es de ${fPesos(bd.total)}`]:[];})(),'Montaje incluido',calc.iva?`Incluye IVA ${iva}%`:'Precios sin IVA'].join(';'),
     materiales:'',
     pagos:PAGOS_DEF,
     plazo:cfgNum('entrega_dias',15),
@@ -5635,8 +5748,12 @@ async function calcPDF(){
   parrafo('Le saluda atentamente :');
   y+=4;parrafo(calcPrev.firma||'Metalúrgica Remeco.');
   // Una hoja por silo con su foto
+  const fotosYa=new Set();
   for(const f of calcPrev.filas){
     if(!f.ref||!f.ref.imagen)continue;
+    const kf=f.silo.tipo+'|'+f.ref.modelo+'|'+(parseInt(f.silo.cono)||35);
+    if(fotosYa.has(kf))continue;
+    fotosYa.add(kf);
     const foto=await calcFotoSilo(f.ref.imagen,f.silo.cono);
     if(!foto)continue;
     d.addPage();
