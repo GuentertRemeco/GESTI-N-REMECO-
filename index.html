@@ -1091,7 +1091,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v143';
+const VERSION='v144';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -4303,8 +4303,14 @@ function nombreDeCoords(c,cb){
   try{
     new google.maps.Geocoder().geocode({location:c},(res,st)=>{
       const r=st==='OK'&&res&&res[0];
-      const loc=r&&(res.find(x=>(x.types||[]).includes('locality'))||r);
-      cb(loc?loc.formatted_address.replace(/,\s*Argentina\s*$/i,''):fb);
+      if(!r){cb(fb);return;}
+      // Se arma "Localidad, Provincia": la provincia va al final porque de ahi
+      // se saca en que provincia se vende mas
+      const comp=(tipo)=>{for(const x of res){const k=(x.address_components||[]).find(a=>(a.types||[]).includes(tipo));if(k)return k.long_name;}return'';};
+      const prov=comp('administrative_area_level_1');
+      const loc=comp('locality')||comp('administrative_area_level_2')||comp('sublocality');
+      if(prov)cb((loc&&loc!==prov?loc+', ':'')+prov);
+      else cb(r.formatted_address.replace(/,\s*Argentina\s*$/i,''));
     });
   }catch(e){cb(fb);}
 }
