@@ -1091,7 +1091,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v144';
+const VERSION='v145';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -5474,7 +5474,7 @@ let calcViajeOpc=null,calcViajeSig='',calcViajeOn=true,calcViajeTimer=null;
 function calcViajeAplica(){
   const d=calc.flete&&calc.km?calcFleteDetalle():null;
   if(!calcViajeOn||!calcViajeOpc||!d)return null;
-  return calcViajeOpc.costo<d.total?calcViajeOpc:null;
+  return calcViajeOpc.costo<=d.total*0.97?calcViajeOpc:null; // menos del 3% no vale el cartel
 }
 function calcFleteDetalleBase(){return calcFleteDetalle();}
 function calcViajeToggle(v){calcViajeOn=!!v;calcPintarResumen();}
@@ -5520,7 +5520,7 @@ function calcPintarResumen(){
     +(calc.flete?(()=>{
       const d=calc.km?calcFleteDetalle():null;
       const vcAll=calcViajeOpc,base=calc.km?calcFleteDetalleBase():null;
-      const vcOk=vcAll&&base&&vcAll.costo<base.total;
+      const vcOk=vcAll&&base&&vcAll.costo<=base.total*0.97;
       const vcBox=vcOk?`<div style="background:#0d2e18;border:1px solid #2a8c50;border-radius:8px;padding:7px 9px;margin:4px 0;font-size:.7rem;color:var(--text2)"><label style="display:flex;gap:7px;align-items:flex-start;cursor:pointer"><input type="checkbox" ${calcViajeOn?'checked':''} onchange="calcViajeToggle(this.checked)" style="margin-top:2px"/><span>🚚 Hay un viaje programado que pasa cerca (${esc(vcAll.nombre||'')}, sale el ${fFecha(vcAll.fecha)}).<br><b style="color:var(--green)">Flete ${fPesos(vcAll.costo)}</b> si se confirma hasta esa fecha; después ${fPesos(base.total)}.</span></label></div>`:'';
       return vcBox+`<div class="calc-rrow"><span>Flete${calc.km?' ('+calc.km+' km)':''}</span><span>${calc.km?fPesos(fl):'<span style="color:var(--text3)">falta la distancia</span>'}</span></div>`
         +((d&&d.llena)?`<div style="font-size:.66rem;color:var(--text3);text-align:right;margin-top:-2px">${d.veh==='camion'?(d.vehiculos>1?d.vehiculos+' camiones':'1 camión'):(d.vehiculos>1?d.vehiculos+' camionetas':'1 camioneta')} completo${d.vehiculos>1?'s':''} · se cobra el vehículo</div>`:'');
