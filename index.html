@@ -1091,7 +1091,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v147';
+const VERSION='v148';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -4698,6 +4698,20 @@ async function buscarOpciones(){
       opciones.push({clase:'combinar',nombre:c.vj.nombre,fecha:c.vj.fecha,costo:o.userCost,km:o.km,extra,res:o.res,paradas:o.paradas,desglose:o.desglose,vjParadas:c.paradas});
     }catch(e){}
   }
+  // Ventas ya hechas que todavia no estan en ningun viaje ni salieron: si
+  // quedan cerca de lo que se esta cotizando, se pueden mandar juntas.
+  try{
+    const asig=ventasAsignadas();
+    const libres=ventas.filter(v=>paraAgregar(v)&&v.lat&&v.lng&&ventaLibre(v,asig)).map(v=>{
+      const la=parseFloat(v.lat),ln=parseFloat(v.lng);
+      const d=Math.min(...silos.map(s=>Math.min(distKm(la,ln,s.lat,s.lng),distAlPath(la,ln,[{lat:FAB_LAT,lng:FAB_LNG},{lat:s.lat,lng:s.lng}])*2.5)));
+      return{v,d};
+    }).filter(x=>x.d<=Math.max(RADIO_COSTADO*2.5,150)).sort((a,b)=>a.d-b.d).slice(0,4);
+    for(const x of libres){
+      const o=await armarOpcionRuta([x.v],silos);if(!o)continue;
+      opciones.push({clase:'combinar',esVenta:true,nombre:'Con la venta de '+(x.v.cliente||'un cliente'),fecha:x.v.fecha_entrega,costo:o.userCost,km:o.km,extra:null,res:o.res,paradas:o.paradas,desglose:o.desglose,vjParadas:[x.v]});
+    }
+  }catch(e){}
   opciones.sort((a,b)=>a.costo-b.costo);
   window._fndOpciones=opciones;renderOpciones(opciones);
 }
@@ -4710,7 +4724,7 @@ function renderOpciones(ops){
     :`<span style="color:var(--text3);font-weight:800">${i+1}</span>`;
   const multi=(ops[0].desglose||[]).filter(d=>d.isNew).length>1;
   cont.innerHTML='<div class="inicio-stitle" style="margin:10px 2px 8px">Opciones (más barata primero)</div>'+ops.map((o,i)=>{
-    const sub=(o.clase==='suelto'?`lo que le cobrás a cada uno compartiendo viaje`:o.clase==='propio'?(o.extra||`${o.km} km`):(o.extra!=null?`+${o.extra} km al viaje`:`${o.km} km`))+(o.clase==='combinar'&&o.fecha?` · <span style="color:var(--yellow);font-weight:700">📅 ${fFecha(o.fecha)}</span>`:'');
+    const sub=(o.clase==='suelto'?`lo que le cobrás a cada uno compartiendo viaje`:o.clase==='propio'?(o.extra||`${o.km} km`):(o.esVenta?`venta tuya sin viaje todavía · ${o.km} km`:(o.extra!=null?`+${o.extra} km al viaje`:`${o.km} km`)))+(o.clase==='combinar'&&o.fecha?` · <span style="color:var(--yellow);font-weight:700">📅 ${fFecha(o.fecha)}</span>`:'');
     const desg=multi?`<div style="margin-top:7px;border-top:1px solid #1e3a55;padding-top:6px">${o.desglose.filter(d=>d.isNew).map(d=>`<div style="display:flex;justify-content:space-between;gap:8px;font-size:.68rem;color:var(--text2);padding:2px 0"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(d.label)}</span><span style="color:var(--gold);font-weight:700;flex-shrink:0">${fPesos(d.cobro)}</span></div>`).join('')}<div style="display:flex;justify-content:space-between;gap:8px;font-size:.7rem;font-weight:800;padding:4px 0 0;margin-top:3px;border-top:1px dashed #1e3a55"><span>Total tus silos</span><span style="color:var(--gold)">${fPesos(o.costo)}</span></div></div>`:'';
     return`<div onclick="verOpcion(${i})" style="cursor:pointer;background:${o.clase==='propio'?'var(--bg3)':'#0d2e18'};border:1px solid ${i===0?'var(--gold)':(o.clase==='propio'?'var(--border)':'#2a8c50')};border-radius:9px;padding:10px 11px;margin-bottom:7px">
       <div style="display:flex;align-items:center;gap:8px">
