@@ -1091,7 +1091,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v146';
+const VERSION='v147';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -5606,6 +5606,22 @@ function calcVistaPrevia(){
 function calcCerrarPrev(){const b=document.getElementById('calc-prev-box');if(b)b.style.display='none';}
 function calcPrevSet(campo,v){calcPrev[campo]=v;}
 function calcPrevFila(i,campo,v){calcPrev.filas[i][campo]=campo==='importe'?(parseFloat(v)||0):v;if(campo==='importe')calcPintarTotalHoja();}
+// Varios silos iguales (misma descripcion y precio) salen en una sola fila:
+// precio por unidad arriba y "N unidades" con su total abajo.
+function calcGrupos(){
+  const g=[];
+  calcPrev.filas.forEach((f,i)=>{
+    const k=(f.desc||'')+'|'+Math.round(parseFloat(f.importe)||0);
+    const x=g.find(y=>y.k===k);
+    if(x)x.idx.push(i);else g.push({k,desc:f.desc,importe:parseFloat(f.importe)||0,idx:[i]});
+  });
+  return g;
+}
+function calcPrevGrupo(gi,campo,v){
+  const g=calcGrupos()[gi];if(!g)return;
+  g.idx.forEach(i=>{calcPrev.filas[i][campo]=campo==='importe'?(parseFloat(v)||0):v;});
+  if(campo==='importe')calcPintarTotalHoja();
+}
 function calcTotalHoja(){
   if(!calcPrev)return 0;
   return calcPrev.filas.reduce((a,f)=>a+(parseFloat(f.importe)||0),0)+(parseFloat(calcPrev.extraImporte)||0)+(parseFloat(calcPrev.flete)||0);
@@ -5630,10 +5646,10 @@ function calcPintarHoja(){
   <div style="margin-top:22px"><strong>Estimado ${esc(calc.cliente)}:</strong><br>Le agradecemos su consulta y hacemos la siguiente oferta según nuestra comunicación previa.</div>
   <table>
     <tr><th>Descripción</th><th style="width:120px">Importe</th></tr>
-    ${calcPrev.filas.map((f,i)=>`<tr>
-      <td><textarea rows="3" oninput="calcPrevFila(${i},'desc',this.value)">${esc(f.desc)}</textarea></td>
-      <td><input class="imp" type="number" value="${Math.round(f.importe)}" oninput="calcPrevFila(${i},'importe',this.value)"/></td>
-    </tr>`).join('')}
+    ${calcGrupos().map((g,gi)=>`<tr>
+      <td><textarea rows="3" oninput="calcPrevGrupo(${gi},'desc',this.value)">${esc(g.desc)}</textarea></td>
+      <td>${g.idx.length>1?'<div style="font-size:.66rem;color:#556;margin-bottom:2px">Precio por unidad</div>':''}<input class="imp" type="number" value="${Math.round(g.importe)}" oninput="calcPrevGrupo(${gi},'importe',this.value)"/></td>
+    </tr>${g.idx.length>1?`<tr><td style="font-weight:700">${g.idx.length} unidades</td><td style="text-align:right;font-weight:800">${fPesos(g.importe*g.idx.length)}</td></tr>`:''}`).join('')}
     <tr>
       <td>Puedes agregar una descripción personalizada<br><textarea rows="2" oninput="calcPrevSet('extraDesc',this.value)">${esc(calcPrev.extraDesc)}</textarea></td>
       <td style="text-align:center;font-size:.76rem;color:#556">Precio producto personalizado<br><input class="imp" type="number" value="${calcPrev.extraImporte}" oninput="calcPrevSet('extraImporte',parseFloat(this.value)||0);calcPintarTotalHoja()"/></td>
@@ -5732,7 +5748,10 @@ async function calcPDF(){
   d.setFont('helvetica','bold').setFontSize(9);
   d.text('Descripción',M+3,y+6);d.text('Importe',M+COL1+COL2-3,y+6,{align:'right'});
   y+=9;
-  calcPrev.filas.forEach(f=>filaTabla(f.desc,pesos(f.importe)));
+  calcGrupos().forEach(g=>{
+    if(g.idx.length>1){filaTabla(g.desc+'\nPrecio por unidad',pesos(g.importe));filaTabla(g.idx.length+' unidades',pesos(g.importe*g.idx.length),true);}
+    else filaTabla(g.desc,pesos(g.importe));
+  });
   if(calcPrev.extraDesc)filaTabla(calcPrev.extraDesc,pesos(calcPrev.extraImporte));
   if(parseFloat(calcPrev.flete))filaTabla('Flete',pesos(calcPrev.flete));
   filaTabla('Total',pesos(calcTotalHoja()),true);
