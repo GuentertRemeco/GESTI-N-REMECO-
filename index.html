@@ -1091,7 +1091,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v148';
+const VERSION='v150';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -2488,7 +2488,16 @@ async function cargarDatos(){
   else{ventas=v||[];renderVentas();renderStats();renderPendientes();renderAvisos();renderClientes();}
   const{data:vj,error:vje}=await sb.from('viajes').select('*').eq('user_id',authedUser).order('fecha');
   if(vje){toast('⚠️ Error Supabase (viajes): '+vje.message);console.error(vje);}
-  else{viajesData=vj||[];renderViajes();renderProxFletes();renderStats();}
+  else{
+    viajesData=vj||[];
+    // Las marcas de "entregado" que quedaron solo en este navegador se suben a la
+    // base (si la columna existe), para que se vean en Safari, en la app y en el resto.
+    if(vj&&vj.length&&'entregado' in vj[0]){
+      const loc=getViajesEntregados();
+      vj.filter(x=>loc[x.id]&&x.entregado!==true).forEach(x=>{x.entregado=true;sb.from('viajes').update({entregado:true}).eq('id',x.id).then(()=>{},()=>{});});
+    }
+    renderViajes();renderProxFletes();renderStats();
+  }
   // Fletes publicados por cualquier vendedor (visibles para todos en "Disponibles")
   const{data:vp}=await sb.from('viajes').select('*').eq('publico',true).order('fecha');
   fletesPublicos=vp||[];
@@ -3578,12 +3587,14 @@ async function marcarViajeEntregado(id,val){
   vj.entregado=val;
   // Si la columna todavia no existe en la base, queda guardado en el telefono
   // y el programa sigue andando igual.
-  try{await sb.from('viajes').update({entregado:val}).eq('id',id);}catch(e){}
+  let fallo=false;
+  try{const r=await sb.from('viajes').update({entregado:val}).eq('id',id);if(r&&r.error)fallo=true;}catch(e){fallo=true;}
   registrar('entregado',(val?'Marcó entregado el viaje "':'Devolvió a programados el viaje "')+(vj.nombre||'—')+'"',
             vj.fecha?'salía '+fFecha(vj.fecha):'',id);
   renderViajes();renderProxFletes();renderRecordatorios();renderAvisos();renderStats();renderHistorialCfg();
   if(val&&vdViajeId&&String(vdViajeId)===String(id))cerrarViajeDetalle();else vdRefrescar();
   toast(val?'✅ Viaje entregado':'↩️ Volvio a viajes programados');
+  if(fallo)setTimeout(()=>toast('Ojo: quedó guardado solo en este navegador. Para que se vea en todos tus dispositivos falta correr el SQL "remeco_viaje_entregado" en Supabase.',9000),2200);
 }
 function renderViajes(){
   const _fw=document.querySelector('.flete-wrap');if(_fw)_fw.classList.toggle('map-on',!!viajeAbierto);
@@ -5528,7 +5539,8 @@ async function calcViajeBuscarYa(){
       const nuevo={productos:silos.map(x=>({producto:x.prod,modelo:x.modelo,cantidad:x.cantidad||1}))};
       const p1=planVehiculo(paradas),p2=planVehiculo([...paradas,nuevo]);
       const marg=(p1&&p2)?Math.max(0,p2.porKmTotal*o.km-p1.porKmTotal*(kmOrig||o.km)):o.userCost;
-      if(!mejor||marg<mejor.marg)mejor={marg,fecha:vj.fecha,nombre:vj.nombre};
+      if(!mejor||marg<mejor.marg)mejor={marg,fecha:vj.fecha,nombre:vj.nombre,
+        km:o.km,veh:p2?p2.veh:'',unid:p2?p2.unidades:1,costoNuevo:p2?Math.round(p2.porKmTotal*o.km):0,costoOrig:p1?Math.round(p1.porKmTotal*(kmOrig||o.km)):0};
     }
     if(sig===calcViajeSig){calcViajeOpc=mejor;}
   }catch(e){calcViajeOpc=null;}
@@ -5545,9 +5557,9 @@ function calcPintarResumen(){
       const d=calc.km?calcFleteDetalle():null;
       const vcAll=calcViajeOpc,base=calc.km?calcFleteDetalleBase():null;
       const vcCosto=(vcAll&&base)?calcViajeCosto(vcAll,base):0,vcOk=vcAll&&base&&vcCosto<=base.total*0.97;
-      const vcBox=vcOk?`<div style="background:#0d2e18;border:1px solid #2a8c50;border-radius:8px;padding:7px 9px;margin:4px 0;font-size:.7rem;color:var(--text2)"><label style="display:flex;gap:7px;align-items:flex-start;cursor:pointer"><input type="checkbox" ${calcViajeOn?'checked':''} onchange="calcViajeToggle(this.checked)" style="margin-top:2px"/><span>🚚 Hay un viaje programado que pasa cerca (${esc(vcAll.nombre||'')}, sale el ${fFecha(vcAll.fecha)}).<br><b style="color:var(--green)">Flete ${fPesos(vcCosto)}</b> si se confirma hasta esa fecha; después ${fPesos(base.total)}.</span></label></div>`:'';
+      const vcBox=vcOk?`<div style="background:#0d2e18;border:1px solid #2a8c50;border-radius:8px;padding:7px 9px;margin:4px 0;font-size:.7rem;color:var(--text2)"><label style="display:flex;gap:7px;align-items:flex-start;cursor:pointer"><input type="checkbox" ${calcViajeOn?'checked':''} onchange="calcViajeToggle(this.checked)" style="margin-top:2px"/><span>🚚 Hay un viaje programado que pasa cerca (${esc(vcAll.nombre||'')}, sale el ${fFecha(vcAll.fecha)}).<br><b style="color:var(--green)">Flete ${fPesos(vcCosto)}</b> si se confirma hasta esa fecha; después ${fPesos(base.total)}.${vcAll.costoNuevo?`<br><span style="color:var(--text3)">Con tu silo el viaje pasa a ${vcAll.km} km en ${vcAll.veh==='camion'?(vcAll.unid>1?vcAll.unid+' camiones':'camión'):(vcAll.unid>1?vcAll.unid+' camionetas':'camioneta')}: ${fPesos(vcAll.costoNuevo)}, menos ${fPesos(vcAll.costoOrig)} que ya cubre el viaje programado.</span>`:''}</span></label></div>`:'';
       return vcBox+`<div class="calc-rrow"><span>Flete${calc.km?' ('+calc.km+' km)':''}</span><span>${calc.km?fPesos(fl):'<span style="color:var(--text3)">falta la distancia</span>'}</span></div>`
-        +((d&&d.llena)?`<div style="font-size:.66rem;color:var(--text3);text-align:right;margin-top:-2px">${d.veh==='camion'?(d.vehiculos>1?d.vehiculos+' camiones':'1 camión'):(d.vehiculos>1?d.vehiculos+' camionetas':'1 camioneta')} completo${d.vehiculos>1?'s':''} · se cobra el vehículo</div>`:'');
+        +((d&&d.llena&&!(vcOk&&calcViajeOn))?`<div style="font-size:.66rem;color:var(--text3);text-align:right;margin-top:-2px">${d.veh==='camion'?(d.vehiculos>1?d.vehiculos+' camiones':'1 camión'):(d.vehiculos>1?d.vehiculos+' camionetas':'1 camioneta')} completo${d.vehiculos>1?'s':''} · se cobra el vehículo</div>`:'');
     })():'')
     +`<div class="calc-rrow" style="border-top:1px solid var(--border);margin-top:5px;padding-top:7px;font-weight:800"><span>Total</span><span style="color:var(--gold)">${fPesos(sub+fl)}</span></div>
       <div style="font-size:.68rem;color:var(--text3);text-align:right;margin-top:3px">${calc.iva?'IVA '+cfgNum('iva',10.5)+'% incluido':'Sin IVA'} · dólar $${cfgNum('dolar',1485)}</div>`;
