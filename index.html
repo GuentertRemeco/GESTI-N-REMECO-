@@ -1091,7 +1091,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v150';
+const VERSION='v151';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -5618,6 +5618,7 @@ function calcVistaPrevia(){
     filas:lineas.map(l=>({desc:l.descripcion,importe:l.ars,ref:l.ref,silo:l.silo})),
     extraDesc:'',extraImporte:0,
     flete:calcFleteTotal(),
+    fleteHasta:(calcViajeAplica()||{}).fecha||'',
     detalles:[calc.flete?'El precio incluye el flete':'El precio no incluye el flete',...(()=>{const vc=calcViajeAplica(),bd=calcFleteDetalle();return vc&&bd?[`Flete con viaje programado: válido si se confirma hasta el ${fFecha(vc.fecha)}. Después el flete es de ${fPesos(bd.total)}`]:[];})(),'Montaje incluido',calc.iva?`Incluye IVA ${iva}%`:'Precios sin IVA'].join(';'),
     materiales:'',
     pagos:PAGOS_DEF,
@@ -5680,7 +5681,7 @@ function calcPintarHoja(){
       <td>Puedes agregar una descripción personalizada<br><textarea rows="2" oninput="calcPrevSet('extraDesc',this.value)">${esc(calcPrev.extraDesc)}</textarea></td>
       <td style="text-align:center;font-size:.76rem;color:#556">Precio producto personalizado<br><input class="imp" type="number" value="${calcPrev.extraImporte}" oninput="calcPrevSet('extraImporte',parseFloat(this.value)||0);calcPintarTotalHoja()"/></td>
     </tr>
-    <tr><td>Flete</td><td><input class="imp" type="number" value="${Math.round(calcPrev.flete)}" oninput="calcPrevSet('flete',parseFloat(this.value)||0);calcPintarTotalHoja()"/></td></tr>
+    <tr><td>Flete${calcPrev.fleteHasta?`<div style="font-size:.72rem;color:#556;margin-top:2px">Precio válido hasta el ${fFecha(calcPrev.fleteHasta)}</div>`:''}</td><td><input class="imp" type="number" value="${Math.round(calcPrev.flete)}" oninput="calcPrevSet('flete',parseFloat(this.value)||0);calcPintarTotalHoja()"/></td></tr>
     <tr><td class="tot">Total</td><td class="tot" id="hoja-total" style="text-align:right">${fPesos(calcTotalHoja())}</td></tr>
     <tr><td style="font-weight:700">Pago de contado (${DESC_CONTADO}% menos)</td><td id="hoja-contado" style="text-align:right;font-weight:800">${fPesos(calcContadoHoja())}</td></tr>
   </table>
@@ -5779,7 +5780,7 @@ async function calcPDF(){
     else filaTabla(g.desc,pesos(g.importe));
   });
   if(calcPrev.extraDesc)filaTabla(calcPrev.extraDesc,pesos(calcPrev.extraImporte));
-  if(parseFloat(calcPrev.flete))filaTabla('Flete',pesos(calcPrev.flete));
+  if(parseFloat(calcPrev.flete))filaTabla('Flete'+(calcPrev.fleteHasta?'\nPrecio válido hasta el '+fFecha(calcPrev.fleteHasta):''),pesos(calcPrev.flete));
   filaTabla('Total',pesos(calcTotalHoja()),true);
   filaTabla('Pago de contado ('+DESC_CONTADO+'% menos)',pesos(calcContadoHoja()),true);
   y+=7;
