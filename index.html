@@ -557,6 +557,7 @@ button{border:none;cursor:pointer;border-radius:7px;font-size:.78rem;font-weight
       <label class="calc-lb">Margen extra de presupuesto (%)</label>
       <input class="calc-in" id="calc-margen" type="number" step="0.5" value="0" oninput="calcSetMargen(this.value)"/>
       <label class="calc-ck" style="margin-top:12px"><span>¿Incluye IVA?</span><input type="checkbox" id="calc-iva" checked onchange="calcSetIva(this.checked)"/></label>
+      <label class="calc-ck" style="margin-top:12px"><span>¿Incluir pago de contado (4% menos)?</span><input type="checkbox" id="calc-contado" checked onchange="calcSetContado(this.checked)"/></label>
     </fieldset>
 
     <div id="calc-resumen" class="calc-resumen"></div>
@@ -1092,7 +1093,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v154';
+const VERSION='v155';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -5406,7 +5407,7 @@ function telPresupuesto(){return (miTelefono||'').trim()||TEL_FABRICA;}
 // Flete → Margen e Impuestos → Crear Vista Previa. La vista previa se puede
 // editar a mano antes de generar el PDF, igual que antes.
 let calcSilos=[{tipo:'aereo',id:null,cono:35,fibra:false}];
-let calc={cliente:'',flete:false,modo:'direccion',km:null,loc:'',lat:null,lng:null,margen:0,iva:true};
+let calc={cliente:'',flete:false,modo:'direccion',km:null,loc:'',lat:null,lng:null,margen:0,iva:true,contado:true};
 let calcPrev=null;
 const PAGOS_DEF='Pago 100 % contra entrega, mediante cheques a 0, 30, 60, 90 o 120 días;Pago de contado, 4% menos.';
 function calcModelos(tipo){return PRECIOS.filter(p=>p.tipo===tipo&&p.activo!==false);}
@@ -5436,6 +5437,7 @@ function calcSetModo(m){
 function calcSetKm(v){calc.km=parseFloat(v)||null;document.getElementById('calc-km-txt').textContent=calc.km?`📍 ${calc.km} km`:'';calcPintarResumen();}
 function calcSetMargen(v){calc.margen=parseFloat(v)||0;calcPintarResumen();}
 function calcSetIva(v){calc.iva=v;calcPintarResumen();}
+function calcSetContado(v){calc.contado=!!v;}
 function calcRender(){
   const cont=document.getElementById('calc-silos');if(!cont)return;
   cont.innerHTML=calcSilos.map((s,i)=>{
@@ -5621,11 +5623,12 @@ function calcFijarDestino(nombre,lat,lng){
 function calcResetear(){
   calcViajeOpc=null;calcViajeSig='';calcViajeOn=true;
   calcSilos=[{tipo:'aereo',id:null,cono:35,fibra:false}];
-  calc={cliente:'',flete:false,modo:'direccion',km:null,loc:'',lat:null,lng:null,margen:0,iva:true};
+  calc={cliente:'',flete:false,modo:'direccion',km:null,loc:'',lat:null,lng:null,margen:0,iva:true,contado:true};
   ['calc-cliente','calc-loc'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
   document.getElementById('calc-km-in').value='';
   document.getElementById('calc-margen').value='0';
   document.getElementById('calc-iva').checked=true;
+  const ccd=document.getElementById('calc-contado');if(ccd)ccd.checked=true;
   document.getElementById('calc-flete-on').checked=false;
   document.getElementById('calc-flete-box').style.display='none';
   document.getElementById('calc-km-txt').textContent='';
@@ -5646,7 +5649,8 @@ function calcVistaPrevia(){
     fleteHastaOrig:(calcViajeAplica()||{}).fecha||'',
     detalles:[calc.flete?'El precio incluye el flete':'El precio no incluye el flete',...(()=>{const vc=calcViajeAplica(),bd=calcFleteDetalle();return vc&&bd?[`Flete con viaje programado: válido si se confirma hasta el ${fFecha(vc.fecha)}. Después el flete es de ${fPesos(bd.total)}`]:[];})(),'Montaje incluido',calc.iva?`Incluye IVA ${iva}%`:'Precios sin IVA'].join(';'),
     materiales:'',
-    pagos:PAGOS_DEF,
+    contado:calc.contado!==false,
+    pagos:calc.contado!==false?PAGOS_DEF:PAGOS_DEF.split(';')[0],
     plazo:cfgNum('entrega_dias',15),
     firma:(getPerfil().nombre||'Metalúrgica Remeco')+' - Metalúrgica Remeco.'
   };
@@ -5672,7 +5676,7 @@ function calcGrupos(){
 function calcPrevGrupo(gi,campo,v){
   const g=calcGrupos()[gi];if(!g)return;
   g.idx.forEach(i=>{calcPrev.filas[i][campo]=campo==='importe'?(parseFloat(v)||0):v;});
-  if(campo==='importe')calcPintarTotalHoja();
+  if(campo==='importe'){const gt=document.getElementById('hoja-gt-'+gi);if(gt)gt.textContent=fPesos((parseFloat(v)||0)*g.idx.length);calcPintarTotalHoja();}
 }
 function calcTotalHoja(){
   if(!calcPrev)return 0;
@@ -5701,14 +5705,14 @@ function calcPintarHoja(){
     ${calcGrupos().map((g,gi)=>`<tr>
       <td><textarea rows="3" oninput="calcPrevGrupo(${gi},'desc',this.value)">${esc(g.desc)}</textarea></td>
       <td>${g.idx.length>1?'<div style="font-size:.66rem;color:#556;margin-bottom:2px">Precio por unidad</div>':''}<input class="imp" type="number" value="${Math.round(g.importe)}" oninput="calcPrevGrupo(${gi},'importe',this.value)"/></td>
-    </tr>${g.idx.length>1?`<tr><td style="font-weight:700">${g.idx.length} unidades</td><td style="text-align:right;font-weight:800">${fPesos(g.importe*g.idx.length)}</td></tr>`:''}`).join('')}
+    </tr>${g.idx.length>1?`<tr><td style="font-weight:700">${g.idx.length} unidades</td><td id="hoja-gt-${gi}" style="text-align:right;font-weight:800">${fPesos(g.importe*g.idx.length)}</td></tr>`:''}`).join('')}
     <tr>
       <td>Puedes agregar una descripción personalizada<br><textarea rows="2" oninput="calcPrevSet('extraDesc',this.value)">${esc(calcPrev.extraDesc)}</textarea></td>
       <td style="text-align:center;font-size:.76rem;color:#556">Precio producto personalizado<br><input class="imp" type="number" value="${calcPrev.extraImporte}" oninput="calcPrevSet('extraImporte',parseFloat(this.value)||0);calcPintarTotalHoja()"/></td>
     </tr>
     <tr><td>Flete${calcPrev.fleteHastaOrig?`<div style="font-size:.72rem;color:#556;margin-top:2px">Precio válido hasta el <input type="date" value="${esc(calcPrev.fleteHasta||'')}" onchange="calcPrevSet('fleteHasta',this.value)" style="font-size:.74rem;border:1px solid #c9d0da;border-radius:5px;padding:1px 4px"/><br>Podés cambiar la fecha si la salida se mueve</div>`:''}</td><td><input class="imp" type="number" value="${Math.round(calcPrev.flete)}" oninput="calcPrevSet('flete',parseFloat(this.value)||0);calcPintarTotalHoja()"/></td></tr>
     <tr><td class="tot">Total</td><td class="tot" id="hoja-total" style="text-align:right">${fPesos(calcTotalHoja())}</td></tr>
-    <tr><td style="font-weight:700">Pago de contado (${DESC_CONTADO}% menos)</td><td id="hoja-contado" style="text-align:right;font-weight:800">${fPesos(calcContadoHoja())}</td></tr>
+    ${calcPrev.contado!==false?`<tr><td style="font-weight:700">Pago de contado (${DESC_CONTADO}% menos)</td><td id="hoja-contado" style="text-align:right;font-weight:800">${fPesos(calcContadoHoja())}</td></tr>`:''}
   </table>
   <div class="lbl">Detalles adicionales (para agregar una nueva línea separar con ";")</div>
   <textarea rows="2" oninput="calcPrevSet('detalles',this.value)">${esc(calcPrev.detalles)}</textarea>
@@ -5807,7 +5811,7 @@ async function calcPDF(){
   if(calcPrev.extraDesc)filaTabla(calcPrev.extraDesc,pesos(calcPrev.extraImporte));
   if(parseFloat(calcPrev.flete))filaTabla('Flete'+(calcPrev.fleteHasta?'\nPrecio válido hasta el '+fFecha(calcPrev.fleteHasta):''),pesos(calcPrev.flete));
   filaTabla('Total',pesos(calcTotalHoja()),true);
-  filaTabla('Pago de contado ('+DESC_CONTADO+'% menos)',pesos(calcContadoHoja()),true);
+  if(calcPrev.contado!==false)filaTabla('Pago de contado ('+DESC_CONTADO+'% menos)',pesos(calcContadoHoja()),true);
   y+=7;
   const parrafo=(txt,negrita)=>{
     d.setFont('helvetica',negrita?'bold':'normal').setFontSize(9.5);
