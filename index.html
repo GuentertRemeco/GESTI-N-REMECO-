@@ -1092,7 +1092,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v153';
+const VERSION='v154';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -5583,7 +5583,7 @@ function calcPintarResumen(){
       const vcCosto=(vcAll&&base)?calcViajeCosto(vcAll,base):0,vcOk=vcAll&&base&&vcCosto<=base.total*0.97;
       const vcBox=vcOk?`<div style="background:#0d2e18;border:1px solid #2a8c50;border-radius:8px;padding:7px 9px;margin:4px 0;font-size:.7rem;color:var(--text2)"><label style="display:flex;gap:7px;align-items:flex-start;cursor:pointer"><input type="checkbox" ${calcViajeOn?'checked':''} onchange="calcViajeToggle(this.checked)" style="margin-top:2px"/><span>🚚 Hay un viaje programado que pasa cerca (${esc(vcAll.nombre||'')}, sale el ${fFecha(vcAll.fecha)}).<br><b style="color:var(--green)">Flete ${fPesos(vcCosto)}</b> si se confirma hasta esa fecha; después ${fPesos(base.total)}.${vcAll.costoNuevo?`<br><span style="color:var(--text3)">Con tu silo el viaje pasa a ${vcAll.km} km en ${vcAll.veh==='camion'?(vcAll.unid>1?vcAll.unid+' camiones':'camión'):(vcAll.unid>1?vcAll.unid+' camionetas':'camioneta')}: ${fPesos(vcAll.costoNuevo)}, menos ${fPesos(vcAll.costoOrig)} que ya se cobró de ese viaje.</span>`:''}</span></label></div>`:'';
       return vcBox+`<div class="calc-rrow"><span>Flete${calc.km?' ('+calc.km+' km)':''}</span><span>${calc.km?fPesos(fl):'<span style="color:var(--text3)">falta la distancia</span>'}</span></div>`
-        +((d&&d.llena&&!(vcOk&&calcViajeOn))?`<div style="font-size:.66rem;color:var(--text3);text-align:right;margin-top:-2px">${d.veh==='camion'?(d.vehiculos>1?d.vehiculos+' camiones':'1 camión'):(d.vehiculos>1?d.vehiculos+' camionetas':'1 camioneta')} completo${d.vehiculos>1?'s':''} · se cobra el vehículo</div>`:'');
+        +((d&&d.llena&&!(vcOk&&calcViajeOn))?`<div style="font-size:.66rem;color:var(--text3);text-align:right;margin-top:-2px">${d.veh==='camion'?(d.vehiculos>1?d.vehiculos+' camiones':'1 camión'):(d.vehiculos>1?d.vehiculos+' camionetas':'1 camioneta')} ${d.veh==='camion'?'completo':'completa'}${d.vehiculos>1?'s':''} · se cobra el vehículo</div>`:'');
     })():'')
     +`<div class="calc-rrow" style="border-top:1px solid var(--border);margin-top:5px;padding-top:7px;font-weight:800"><span>Total</span><span style="color:var(--gold)">${fPesos(sub+fl)}</span></div>
       <div style="font-size:.68rem;color:var(--text3);text-align:right;margin-top:3px">${calc.iva?'IVA '+cfgNum('iva',10.5)+'% incluido':'Sin IVA'} · dólar $${cfgNum('dolar',1485)}</div>`;
