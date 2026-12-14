@@ -1093,7 +1093,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v155';
+const VERSION='v157';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -1516,6 +1516,32 @@ function getMaxPorCamion(producto,modelo,veh){
 }
 function ocupacionItem(obj,veh){return productosDe(obj).reduce((s,a)=>s+(a.cantidad||1)/getMaxPorCamion(a.producto,a.modelo,veh),0);}
 function calcOcupacion(paradas,veh){return paradas.reduce((s,p)=>s+ocupacionItem(p,veh),0);}
+// El vehiculo mas barato para una carga, probando tambien juntar camiones y
+// camionetas: 5 silos de 120tn salen mas baratos en 1 camion (3) + 1 camioneta (2)
+// que en 2 camiones. ocCta / ocCam = cuantos vehiculos de cada tipo ocuparia
+// la carga entera si fuera solo de ese tipo.
+function comboVehiculos(ocCta,ocCam){
+  const pc=cfgNum('km_camioneta',0)||PRECIO_KM,pk=kmCamion();
+  const cta=ocCta>0&&pc>0,cam=ocCam>0&&pk>0;
+  if(!cta&&!cam)return null;
+  let mejor=null;
+  const maxN=cam?Math.ceil(ocCam-1e-9):0,maxM=cta?Math.ceil(ocCta-1e-9):0;
+  for(let n=0;n<=maxN;n++)for(let m=0;m<=maxM;m++){
+    if(n+m<1)continue;
+    const cubre=(cam?n/ocCam:0)+(cta?m/ocCta:0);
+    if(cubre<1-1e-9)continue;
+    const porKm=n*(cam?pk:0)+m*(cta?pc:0);
+    if(!mejor||porKm<mejor.porKm-1e-9||(Math.abs(porKm-mejor.porKm)<1e-9&&n+m<mejor.n+mejor.m))mejor={n,m,porKm};
+  }
+  return mejor;
+}
+function comboTexto(c){
+  if(!c)return'';
+  const t=[];
+  if(c.n)t.push(c.n+(c.n>1?' camiones':' camión'));
+  if(c.m)t.push(c.m+(c.m>1?' camionetas':' camioneta'));
+  return t.join(' + ');
+}
 // Los anchos que aparecen en la lista de precios, para armar la tabla
 function gruposDeAncho(){
   const g={},sueltos=[];
@@ -5496,13 +5522,12 @@ function calcFleteDetalle(){
   // carga: antes solo se miraban camionetas y el camion nunca competia.
   const item={productos:prods};
   const ocCta=ocupacionItem(item,'camioneta'),ocCam=ocupacionItem(item,'camion');
-  const nCta=Math.max(1,Math.ceil(ocCta-1e-9)),nCam=Math.max(1,Math.ceil(ocCam-1e-9));
-  const topeCta=nCta*PRECIO_KM*calc.km,topeCam=nCam*kmCamion()*calc.km;
-  const usaCam=topeCam<topeCta;
-  const tope=usaCam?topeCam:topeCta;
+  const combo=comboVehiculos(ocCta,ocCam)||{n:0,m:Math.max(1,Math.ceil(ocCta-1e-9)),porKm:PRECIO_KM*Math.max(1,Math.ceil(ocCta-1e-9))};
+  const tope=combo.porKm*calc.km;
   const llena=porSilo>=tope;
-  return{total:aMiles(llena?tope:porSilo),llena,
-         vehiculos:usaCam?nCam:nCta,oc:usaCam?ocCam:ocCta,veh:usaCam?'camion':'camioneta'};
+  const tipo=combo.n&&combo.m?'mixto':(combo.n?'camion':'camioneta');
+  return{total:aMiles(llena?tope:porSilo),llena,combo,
+         vehiculos:combo.n+combo.m,oc:combo.n?ocCam:ocCta,veh:tipo};
 }
 function calcFleteTotal(){
   const d=calcFleteDetalle();
@@ -5554,19 +5579,20 @@ async function calcViajeBuscarYa(){
       if(!(lateral<=RADIO_COSTADO*2.5||ade<=RADIO_ADELANTE))continue;
       const o=await armarOpcionRuta(paradas,silos);if(!o)continue;
       const kmOrig=parseFloat(vj.km_real)||null;
-      if(kmOrig!=null&&o.km-kmOrig>DESVIO_MAX)continue;
+      // Sin tope de desvio: aca decide el ahorro. El cartel avisa cuantos km se suman.
       const nuevo={productos:silos.map(x=>({producto:x.prod,modelo:x.modelo,cantidad:x.cantidad||1}))};
-      const p1=planVehiculo(paradas),p2=planVehiculo([...paradas,nuevo]);
+      const comboDe=lst=>comboVehiculos(calcOcupacion(lst,'camioneta'),calcOcupacion(lst,'camion'));
+      const p1=comboDe(paradas),p2=comboDe([...paradas,nuevo]);
       // Lo que ya se cobro de flete a los clientes de ese viaje (de sus ventas).
       // Si no hay datos, se da por cubierto el viaje que ya estaba armado.
       const cobrado=paradas.reduce((t,x)=>{const vv=ventas.find(q=>String(q.id)===String(x.id));return t+(vv?(parseFloat(vv.costo_flete)||0):0);},0);
-      const costoNuevo=p2?Math.round(p2.porKmTotal*o.km):0,costoOrig=p1?Math.round(p1.porKmTotal*(kmOrig||o.km)):0;
+      const costoNuevo=p2?Math.round(p2.porKm*o.km):0,costoOrig=p1?Math.round(p1.porKm*(kmOrig||o.km)):0;
       const yaCubierto=cobrado>0?cobrado:costoOrig;
       // Lo que falta para completar el viaje con tu silo: el costo nuevo menos lo ya cobrado.
       // Nunca menos que el vehiculo de mas / los km de desvio que se agregan.
       const marg=(p1&&p2)?Math.max(0,costoNuevo-costoOrig,costoNuevo-yaCubierto):o.userCost;
       if(!mejor||marg<mejor.marg)mejor={marg,fecha:vj.fecha,nombre:vj.nombre,
-        km:o.km,veh:p2?p2.veh:'',unid:p2?p2.unidades:1,costoNuevo,costoOrig:yaCubierto};
+        km:o.km,extraKm:kmOrig!=null?Math.max(0,Math.round(o.km-kmOrig)):null,txt:comboTexto(p2),costoNuevo,costoOrig:yaCubierto};
     }
     if(sig===calcViajeSig){calcViajeOpc=mejor;}
   }catch(e){calcViajeOpc=null;}
@@ -5583,9 +5609,9 @@ function calcPintarResumen(){
       const d=calc.km?calcFleteDetalle():null;
       const vcAll=calcViajeOpc,base=calc.km?calcFleteDetalleBase():null;
       const vcCosto=(vcAll&&base)?calcViajeCosto(vcAll,base):0,vcOk=vcAll&&base&&vcCosto<=base.total*0.97;
-      const vcBox=vcOk?`<div style="background:#0d2e18;border:1px solid #2a8c50;border-radius:8px;padding:7px 9px;margin:4px 0;font-size:.7rem;color:var(--text2)"><label style="display:flex;gap:7px;align-items:flex-start;cursor:pointer"><input type="checkbox" ${calcViajeOn?'checked':''} onchange="calcViajeToggle(this.checked)" style="margin-top:2px"/><span>🚚 Hay un viaje programado que pasa cerca (${esc(vcAll.nombre||'')}, sale el ${fFecha(vcAll.fecha)}).<br><b style="color:var(--green)">Flete ${fPesos(vcCosto)}</b> si se confirma hasta esa fecha; después ${fPesos(base.total)}.${vcAll.costoNuevo?`<br><span style="color:var(--text3)">Con tu silo el viaje pasa a ${vcAll.km} km en ${vcAll.veh==='camion'?(vcAll.unid>1?vcAll.unid+' camiones':'camión'):(vcAll.unid>1?vcAll.unid+' camionetas':'camioneta')}: ${fPesos(vcAll.costoNuevo)}, menos ${fPesos(vcAll.costoOrig)} que ya se cobró de ese viaje.</span>`:''}</span></label></div>`:'';
+      const vcBox=vcOk?`<div style="background:#0d2e18;border:1px solid #2a8c50;border-radius:8px;padding:7px 9px;margin:4px 0;font-size:.7rem;color:var(--text2)"><label style="display:flex;gap:7px;align-items:flex-start;cursor:pointer"><input type="checkbox" ${calcViajeOn?'checked':''} onchange="calcViajeToggle(this.checked)" style="margin-top:2px"/><span>🚚 Hay un viaje programado que pasa cerca (${esc(vcAll.nombre||'')}, sale el ${fFecha(vcAll.fecha)}).<br><b style="color:var(--green)">Flete ${fPesos(vcCosto)}</b> si se confirma hasta esa fecha; después ${fPesos(base.total)}.${vcAll.extraKm>0?`<br><span style="color:var(--yellow)">Suma ${vcAll.extraKm} km al viaje.</span>`:''}${vcAll.costoNuevo?`<br><span style="color:var(--text3)">Con tu silo el viaje pasa a ${vcAll.km} km en ${vcAll.txt||'vehículo'}: ${fPesos(vcAll.costoNuevo)}, menos ${fPesos(vcAll.costoOrig)} que ya se cobró de ese viaje.</span>`:''}</span></label></div>`:'';
       return vcBox+`<div class="calc-rrow"><span>Flete${calc.km?' ('+calc.km+' km)':''}</span><span>${calc.km?fPesos(fl):'<span style="color:var(--text3)">falta la distancia</span>'}</span></div>`
-        +((d&&d.llena&&!(vcOk&&calcViajeOn))?`<div style="font-size:.66rem;color:var(--text3);text-align:right;margin-top:-2px">${d.veh==='camion'?(d.vehiculos>1?d.vehiculos+' camiones':'1 camión'):(d.vehiculos>1?d.vehiculos+' camionetas':'1 camioneta')} ${d.veh==='camion'?'completo':'completa'}${d.vehiculos>1?'s':''} · se cobra el vehículo</div>`:'');
+        +((d&&d.llena&&!(vcOk&&calcViajeOn))?`<div style="font-size:.66rem;color:var(--text3);text-align:right;margin-top:-2px">${d.veh==='mixto'?comboTexto(d.combo)+' · se cobran los vehículos':(d.veh==='camion'?(d.vehiculos>1?d.vehiculos+' camiones':'1 camión'):(d.vehiculos>1?d.vehiculos+' camionetas':'1 camioneta'))+' '+(d.veh==='camion'?'completo':'completa')+(d.vehiculos>1?'s':'')+' · se cobra el vehículo'}</div>`:'');
     })():'')
     +`<div class="calc-rrow" style="border-top:1px solid var(--border);margin-top:5px;padding-top:7px;font-weight:800"><span>Total</span><span style="color:var(--gold)">${fPesos(sub+fl)}</span></div>
       <div style="font-size:.68rem;color:var(--text3);text-align:right;margin-top:3px">${calc.iva?'IVA '+cfgNum('iva',10.5)+'% incluido':'Sin IVA'} · dólar $${cfgNum('dolar',1485)}</div>`;
