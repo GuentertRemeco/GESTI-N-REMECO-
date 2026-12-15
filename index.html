@@ -1093,7 +1093,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v157';
+const VERSION='v158';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -1520,13 +1520,25 @@ function calcOcupacion(paradas,veh){return paradas.reduce((s,p)=>s+ocupacionItem
 // camionetas: 5 silos de 120tn salen mas baratos en 1 camion (3) + 1 camioneta (2)
 // que en 2 camiones. ocCta / ocCam = cuantos vehiculos de cada tipo ocuparia
 // la carga entera si fuera solo de ese tipo.
-function comboVehiculos(ocCta,ocCam){
+// Los silos de estos modelos siempre llevan al menos un camion: no se
+// cotizan solo con camionetas aunque salgan mas baratas.
+const MODELOS_REQUIEREN_CAMION=['200'];
+function modeloRequiereCamion(modelo){
+  const n=(String(modelo||'').match(/\d+/)||[])[0];
+  return MODELOS_REQUIEREN_CAMION.includes(n);
+}
+function cargaRequiereCamion(paradas){
+  return (paradas||[]).some(p=>productosDe(p).some(a=>modeloRequiereCamion(a.modelo)));
+}
+function comboVehiculos(ocCta,ocCam,minCam){
+  minCam=minCam||0;
   const pc=cfgNum('km_camioneta',0)||PRECIO_KM,pk=kmCamion();
   const cta=ocCta>0&&pc>0,cam=ocCam>0&&pk>0;
   if(!cta&&!cam)return null;
   let mejor=null;
-  const maxN=cam?Math.ceil(ocCam-1e-9):0,maxM=cta?Math.ceil(ocCta-1e-9):0;
-  for(let n=0;n<=maxN;n++)for(let m=0;m<=maxM;m++){
+  const maxN=cam?Math.max(minCam,Math.ceil(ocCam-1e-9)):0,maxM=cta?Math.ceil(ocCta-1e-9):0;
+  if(minCam&&!cam)return null;
+  for(let n=minCam;n<=maxN;n++)for(let m=0;m<=maxM;m++){
     if(n+m<1)continue;
     const cubre=(cam?n/ocCam:0)+(cta?m/ocCta:0);
     if(cubre<1-1e-9)continue;
@@ -5522,9 +5534,10 @@ function calcFleteDetalle(){
   // carga: antes solo se miraban camionetas y el camion nunca competia.
   const item={productos:prods};
   const ocCta=ocupacionItem(item,'camioneta'),ocCam=ocupacionItem(item,'camion');
-  const combo=comboVehiculos(ocCta,ocCam)||{n:0,m:Math.max(1,Math.ceil(ocCta-1e-9)),porKm:PRECIO_KM*Math.max(1,Math.ceil(ocCta-1e-9))};
+  const reqCam=silos.some(x=>modeloRequiereCamion(calcModeloStr(x)));
+  const combo=comboVehiculos(ocCta,ocCam,reqCam?1:0)||{n:0,m:Math.max(1,Math.ceil(ocCta-1e-9)),porKm:PRECIO_KM*Math.max(1,Math.ceil(ocCta-1e-9))};
   const tope=combo.porKm*calc.km;
-  const llena=porSilo>=tope;
+  const llena=reqCam||porSilo>=tope; // con silos de camion obligatorio se cobra el vehiculo
   const tipo=combo.n&&combo.m?'mixto':(combo.n?'camion':'camioneta');
   return{total:aMiles(llena?tope:porSilo),llena,combo,
          vehiculos:combo.n+combo.m,oc:combo.n?ocCam:ocCta,veh:tipo};
@@ -5581,7 +5594,7 @@ async function calcViajeBuscarYa(){
       const kmOrig=parseFloat(vj.km_real)||null;
       // Sin tope de desvio: aca decide el ahorro. El cartel avisa cuantos km se suman.
       const nuevo={productos:silos.map(x=>({producto:x.prod,modelo:x.modelo,cantidad:x.cantidad||1}))};
-      const comboDe=lst=>comboVehiculos(calcOcupacion(lst,'camioneta'),calcOcupacion(lst,'camion'));
+      const comboDe=lst=>comboVehiculos(calcOcupacion(lst,'camioneta'),calcOcupacion(lst,'camion'),cargaRequiereCamion(lst)?1:0);
       const p1=comboDe(paradas),p2=comboDe([...paradas,nuevo]);
       // Lo que ya se cobro de flete a los clientes de ese viaje (de sus ventas).
       // Si no hay datos, se da por cubierto el viaje que ya estaba armado.
