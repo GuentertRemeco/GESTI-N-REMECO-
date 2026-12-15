@@ -540,7 +540,7 @@ button{border:none;cursor:pointer;border-radius:7px;font-size:.78rem;font-weight
         <div id="calc-modo-dir">
           <label class="calc-lb">Dirección</label>
           <div style="display:flex;gap:6px">
-            <input class="calc-in" id="calc-loc" style="flex:1;min-width:0" placeholder="Escribí la localidad y elegila de la lista" onkeydown="if(event.key==='Enter'){event.preventDefault();calcBuscarLoc();}"/>
+            <input class="calc-in" id="calc-loc" style="flex:1;min-width:0" placeholder="Escribí la localidad y elegila de la lista" onkeydown="if(event.key==='Enter'){event.preventDefault();calcBuscarLoc();}" onchange="calcLocAuto()"/>
             <button class="bv" onclick="calcBuscarLoc()" style="padding:0 15px" title="Buscar la localidad"><span data-ico="buscar" class="ico-slot" style="width:18px;height:18px;display:inline-flex"></span></button>
           </div>
         </div>
@@ -1093,7 +1093,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v158';
+const VERSION='v159';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -5623,11 +5623,20 @@ function calcPintarResumen(){
       const vcAll=calcViajeOpc,base=calc.km?calcFleteDetalleBase():null;
       const vcCosto=(vcAll&&base)?calcViajeCosto(vcAll,base):0,vcOk=vcAll&&base&&vcCosto<=base.total*0.97;
       const vcBox=vcOk?`<div style="background:#0d2e18;border:1px solid #2a8c50;border-radius:8px;padding:7px 9px;margin:4px 0;font-size:.7rem;color:var(--text2)"><label style="display:flex;gap:7px;align-items:flex-start;cursor:pointer"><input type="checkbox" ${calcViajeOn?'checked':''} onchange="calcViajeToggle(this.checked)" style="margin-top:2px"/><span>🚚 Hay un viaje programado que pasa cerca (${esc(vcAll.nombre||'')}, sale el ${fFecha(vcAll.fecha)}).<br><b style="color:var(--green)">Flete ${fPesos(vcCosto)}</b> si se confirma hasta esa fecha; después ${fPesos(base.total)}.${vcAll.extraKm>0?`<br><span style="color:var(--yellow)">Suma ${vcAll.extraKm} km al viaje.</span>`:''}${vcAll.costoNuevo?`<br><span style="color:var(--text3)">Con tu silo el viaje pasa a ${vcAll.km} km en ${vcAll.txt||'vehículo'}: ${fPesos(vcAll.costoNuevo)}, menos ${fPesos(vcAll.costoOrig)} que ya se cobró de ese viaje.</span>`:''}</span></label></div>`:'';
-      return vcBox+`<div class="calc-rrow"><span>Flete${calc.km?' ('+calc.km+' km)':''}</span><span>${calc.km?fPesos(fl):'<span style="color:var(--text3)">falta la distancia</span>'}</span></div>`
+      return vcBox+`<div class="calc-rrow"><span>Flete${calc.km?' ('+calc.km+' km)':''}</span><span>${calc.km?fPesos(fl):'<span style="color:var(--text3)">falta la distancia · tocá la lupa</span>'}</span></div>`
         +((d&&d.llena&&!(vcOk&&calcViajeOn))?`<div style="font-size:.66rem;color:var(--text3);text-align:right;margin-top:-2px">${d.veh==='mixto'?comboTexto(d.combo)+' · se cobran los vehículos':(d.veh==='camion'?(d.vehiculos>1?d.vehiculos+' camiones':'1 camión'):(d.vehiculos>1?d.vehiculos+' camionetas':'1 camioneta'))+' '+(d.veh==='camion'?'completo':'completa')+(d.vehiculos>1?'s':'')+' · se cobra el vehículo'}</div>`:'');
     })():'')
     +`<div class="calc-rrow" style="border-top:1px solid var(--border);margin-top:5px;padding-top:7px;font-weight:800"><span>Total</span><span style="color:var(--gold)">${fPesos(sub+fl)}</span></div>
       <div style="font-size:.68rem;color:var(--text3);text-align:right;margin-top:3px">${calc.iva?'IVA '+cfgNum('iva',10.5)+'% incluido':'Sin IVA'} · dólar $${cfgNum('dolar',1485)}</div>`;
+}
+// Si escribio la localidad y salio del campo sin tocar la lupa ni elegir de la
+// lista, se busca sola (con una pausa por si justo estaba eligiendo de la lista).
+function calcLocAuto(){
+  setTimeout(()=>{
+    const e=document.getElementById('calc-loc');if(!e)return;
+    const v=e.value.trim().replace(/,\s*Argentina\s*$/i,'');
+    if(v&&v!==calc.loc&&calc.km==null)calcBuscarLoc();
+  },600);
 }
 function calcBuscarLoc(){
   const inp=document.getElementById('calc-loc'),txt=(inp.value||'').trim();
