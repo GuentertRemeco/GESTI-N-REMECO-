@@ -540,7 +540,7 @@ button{border:none;cursor:pointer;border-radius:7px;font-size:.78rem;font-weight
         <div id="calc-modo-dir">
           <label class="calc-lb">Dirección</label>
           <div style="display:flex;gap:6px">
-            <input class="calc-in" id="calc-loc" style="flex:1;min-width:0" placeholder="Escribí la localidad y elegila de la lista" onkeydown="if(event.key==='Enter'){event.preventDefault();calcBuscarLoc();}"/>
+            <input class="calc-in" id="calc-loc" style="flex:1;min-width:0" placeholder="Escribí la localidad y elegila de la lista" onkeydown="if(event.key==='Enter'){event.preventDefault();calcBuscarLoc();}" onchange="calcLocAuto()"/>
             <button class="bv" onclick="calcBuscarLoc()" style="padding:0 15px" title="Buscar la localidad"><span data-ico="buscar" class="ico-slot" style="width:18px;height:18px;display:inline-flex"></span></button>
           </div>
         </div>
@@ -752,6 +752,7 @@ button{border:none;cursor:pointer;border-radius:7px;font-size:.78rem;font-weight
     <div class="frow">
       <div class="fg"><label>CUIT</label><input oninput="autocompletarCliente()" id="f-cuit" placeholder="20-12345678-9"/></div>
       <div class="fg"><label>Estado</label><p class="mmhint" id="estadoHint" style="display:none;margin:0 0 5px">Lo mueve la fábrica a medida que avanza el pedido.</p><select id="f-estado"><option>Confirmado</option><option>En producción</option><option>Listo para entregar</option><option>En camino</option><option>Entregado</option></select></div>
+      <div class="fg"><label>Lo fabrica</label><select id="f-fabricante" onchange="fabricanteCambio(this)"></select></div>
     </div>
     <div class="fg">
       <label>Productos</label>
@@ -1093,7 +1094,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v158';
+const VERSION='v160';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -3295,7 +3296,7 @@ function asFiltrarSinViaje(){
 // ── Que fabrico primero ──────────────────────────────────────
 // Falta fabricarlo solo si todavia esta Confirmado o En produccion: Listo para
 // entregar ya esta terminado, esperando camion.
-function porFabricar(v){return !['Listo para entregar','En camino','Entregado'].includes(v.estado);}
+function porFabricar(v){return esPropia(v)&&!['Listo para entregar','En camino','Entregado'].includes(v.estado);}
 function asFabricar(){
   const l=ventas.filter(porFabricar)
     .sort((a,b)=>{const x=diasHasta(a.fecha_entrega),y=diasHasta(b.fecha_entrega);
@@ -3530,11 +3531,11 @@ function renderVentas(){
   else l.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
   document.getElementById('vCount').textContent=`${l.length} venta${l.length!==1?'s':''}`+(filterViaje==='sin'?' sin viaje':'');
   const em='<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-msg">Sin resultados</div></div>';
-  document.getElementById('vtbody').innerHTML=l.length?l.map(v=>`<tr onclick="verVenta('${v.id}')" style="cursor:pointer"><td><strong>${esc(v.cliente)||'—'}</strong><br><span style="font-size:.68rem;color:var(--text3)">${esc(v.cuit)}</span>${selloVendedor(v,'font-size:.66rem;color:var(--gold);display:block;margin-top:2px')}</td><td>${productosTexto(v)}</td><td>${esc(v.localidad)||'—'}</td><td style="font-size:.74rem;color:var(--text2)">${v.costo_flete?'$'+fNum(v.costo_flete):'—'}</td><td style="color:var(--gold);font-weight:700">${v.precio?'$'+fNum(v.precio):'—'}</td><td><span onclick="menuEstado(event,'${v.id}')">${eTag(v.estado)}</span></td><td style="font-size:.72rem">${fFecha(v.fecha_entrega)}</td><td><div class="act-btns"><button class="ab" onclick="event.stopPropagation();abrirEditar('${v.id}')" title="Editar">${ico('lapiz',15)}</button><button class="ab del" onclick="event.stopPropagation();eliminarVenta('${v.id}')" title="Borrar">${ico('basura',15)}</button></div></td></tr>`).join(''):`<tr><td colspan="8">${em}</td></tr>`;
+  document.getElementById('vtbody').innerHTML=l.length?l.map(v=>`<tr onclick="verVenta('${v.id}')" style="cursor:pointer"><td><strong>${esc(v.cliente)||'—'}</strong><br><span style="font-size:.68rem;color:var(--text3)">${esc(v.cuit)}</span>${selloVendedor(v,'font-size:.66rem;color:var(--gold);display:block;margin-top:2px')}${selloFab(v)}</td><td>${productosTexto(v)}</td><td>${esc(v.localidad)||'—'}</td><td style="font-size:.74rem;color:var(--text2)">${v.costo_flete?'$'+fNum(v.costo_flete):'—'}</td><td style="color:var(--gold);font-weight:700">${v.precio?'$'+fNum(v.precio):'—'}</td><td><span onclick="menuEstado(event,'${v.id}')">${eTag(v.estado)}</span></td><td style="font-size:.72rem">${fFecha(v.fecha_entrega)}</td><td><div class="act-btns"><button class="ab" onclick="event.stopPropagation();abrirEditar('${v.id}')" title="Editar">${ico('lapiz',15)}</button><button class="ab del" onclick="event.stopPropagation();eliminarVenta('${v.id}')" title="Borrar">${ico('basura',15)}</button></div></td></tr>`).join(''):`<tr><td colspan="8">${em}</td></tr>`;
   document.getElementById('vcards').innerHTML=l.length?l.map(v=>`<div class="vcard" onclick="verVenta('${v.id}')" style="border-left:3px solid ${COL[v.estado]||'var(--border2)'}">
     <div class="vcard-header">
       <div class="vcard-main">
-        <div class="vcard-name">${esc(v.cliente)||'—'}</div>
+        <div class="vcard-name">${esc(v.cliente)||'—'}</div>${selloFab(v)}
         <div class="vcard-prod">${productosTexto(v)}</div>
         <div class="vcard-loc">${ico('pin',12)} ${esc(locCorta(v.localidad))||'—'}${selloVendedor(v,'color:var(--gold);margin-left:8px')}</div>
       </div>
@@ -4055,6 +4056,10 @@ async function guardarVenta(){
     km:ventaKm,
     user_id:authedUser
   };
+  const fabSel=document.getElementById('f-fabricante');
+  const fabVal=fabSel&&fabSel.value&&fabSel.value!=='__nueva__'?fabSel.value:FAB_PROPIA;
+  if(fabVal!==FAB_PROPIA)data.fabricante=fabVal;
+  else if(editId){const prev=ventas.find(x=>String(x.id)===String(editId));if(prev&&prev.fabricante)data.fabricante=null;}
   if(!data.cliente){mostrarErr('Falta el nombre del cliente.');return;}
   if(!productos.length){mostrarErr('Falta elegir el modelo del silo.');return;}
   if(data.telefono&&!/^[0-9 +()\-]{6,}$/.test(data.telefono)){mostrarErr('El teléfono tiene caracteres que no van.');return;}
@@ -4148,7 +4153,7 @@ async function guardarNuevoViaje(){
 }
 function setModalRO(ro){
   modalReadOnly=ro;
-  ['f-cliente','f-telefono','f-cuit','f-estado','f-fecha-entrega','f-localidad','f-notas','btnBuscarLoc'].forEach(id=>document.getElementById(id).disabled=ro);
+  ['f-cliente','f-telefono','f-cuit','f-estado','f-fabricante','f-fecha-entrega','f-localidad','f-notas','btnBuscarLoc'].forEach(id=>document.getElementById(id).disabled=ro);
   const pc=document.getElementById('prod-container');
   pc.style.pointerEvents=ro?'none':'auto';pc.style.opacity=ro?'.85':'1';
   document.getElementById('btnAddProd').style.display=ro?'none':'block';
@@ -4161,12 +4166,39 @@ function setModalRO(ro){
     const h=document.getElementById('estadoHint');if(h)h.style.display=ro?'none':'block';
   }
 }
+// Quien fabrica lo vendido. Por defecto la fabrica; se pueden sumar otras
+// empresas (productos que se compran afuera y se cargan para organizar fletes).
+const FAB_PROPIA='Metalúrgica Remeco';
+function esPropia(v){return !v||!v.fabricante||v.fabricante===FAB_PROPIA;}
+function fabricantesLista(extra){
+  const l=[FAB_PROPIA];
+  (ventas||[]).forEach(v=>{if(v.fabricante&&!l.includes(v.fabricante))l.push(v.fabricante);});
+  if(extra&&!l.includes(extra))l.push(extra);
+  return l;
+}
+function poblarFabricantes(sel,valor){
+  const el=document.getElementById('f-fabricante');if(!el)return;
+  const l=fabricantesLista(valor);
+  el.innerHTML=l.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')+'<option value="__nueva__">+ Agregar otra empresa…</option>';
+  el.value=valor||FAB_PROPIA;
+  el.dataset.prev=el.value;
+}
+function fabricanteCambio(el){
+  if(el.value!=='__nueva__'){el.dataset.prev=el.value;return;}
+  const n=(prompt('Nombre de la empresa que fabrica este producto:')||'').trim();
+  if(!n){el.value=el.dataset.prev||FAB_PROPIA;return;}
+  poblarFabricantes(null,n);
+}
+function selloFab(v,estilo){
+  return esPropia(v)?'':`<span style="${estilo||'font-size:.64rem;color:#e8a33d;display:block;margin-top:2px'}">🏷 ${esc(v.fabricante)}</span>`;
+}
 function abrirNueva(){
   editId=null;ventaKm=null;
   const eb=document.getElementById('ventaErr');if(eb)eb.style.display='none';modalLat=null;modalLng=null;
   document.getElementById('modalTitle').textContent='Nueva venta';
   ['f-cliente','f-telefono','f-cuit','f-fecha-entrega','f-localidad','f-notas'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('f-estado').value='Confirmado';
+  poblarFabricantes(null,FAB_PROPIA);
   prodItems=[{prod:'Silo Aéreo',modelo:'',cono:'35',fibra:false,libre:'',cantidad:1,precio:'',costoP:'',costoF:'',open:true}];
   setModalRO(false);renderProdItems();
   if(modalMarker)modalMarker.setVisible(false);
@@ -4221,6 +4253,7 @@ function abrirEditar(id,ro){
   document.getElementById('f-cuit').value=v.cuit||'';
   cargarProdItems(v);
   document.getElementById('f-estado').value=v.estado||'Confirmado';
+  poblarFabricantes(null,v.fabricante||FAB_PROPIA);
   document.getElementById('f-fecha-entrega').value=v.fecha_entrega||'';document.getElementById('f-localidad').value=v.localidad||'';
   document.getElementById('f-notas').value=v.notas||'';
   setModalRO(ro);
@@ -5623,11 +5656,20 @@ function calcPintarResumen(){
       const vcAll=calcViajeOpc,base=calc.km?calcFleteDetalleBase():null;
       const vcCosto=(vcAll&&base)?calcViajeCosto(vcAll,base):0,vcOk=vcAll&&base&&vcCosto<=base.total*0.97;
       const vcBox=vcOk?`<div style="background:#0d2e18;border:1px solid #2a8c50;border-radius:8px;padding:7px 9px;margin:4px 0;font-size:.7rem;color:var(--text2)"><label style="display:flex;gap:7px;align-items:flex-start;cursor:pointer"><input type="checkbox" ${calcViajeOn?'checked':''} onchange="calcViajeToggle(this.checked)" style="margin-top:2px"/><span>🚚 Hay un viaje programado que pasa cerca (${esc(vcAll.nombre||'')}, sale el ${fFecha(vcAll.fecha)}).<br><b style="color:var(--green)">Flete ${fPesos(vcCosto)}</b> si se confirma hasta esa fecha; después ${fPesos(base.total)}.${vcAll.extraKm>0?`<br><span style="color:var(--yellow)">Suma ${vcAll.extraKm} km al viaje.</span>`:''}${vcAll.costoNuevo?`<br><span style="color:var(--text3)">Con tu silo el viaje pasa a ${vcAll.km} km en ${vcAll.txt||'vehículo'}: ${fPesos(vcAll.costoNuevo)}, menos ${fPesos(vcAll.costoOrig)} que ya se cobró de ese viaje.</span>`:''}</span></label></div>`:'';
-      return vcBox+`<div class="calc-rrow"><span>Flete${calc.km?' ('+calc.km+' km)':''}</span><span>${calc.km?fPesos(fl):'<span style="color:var(--text3)">falta la distancia</span>'}</span></div>`
+      return vcBox+`<div class="calc-rrow"><span>Flete${calc.km?' ('+calc.km+' km)':''}</span><span>${calc.km?fPesos(fl):'<span style="color:var(--text3)">falta la distancia · tocá la lupa</span>'}</span></div>`
         +((d&&d.llena&&!(vcOk&&calcViajeOn))?`<div style="font-size:.66rem;color:var(--text3);text-align:right;margin-top:-2px">${d.veh==='mixto'?comboTexto(d.combo)+' · se cobran los vehículos':(d.veh==='camion'?(d.vehiculos>1?d.vehiculos+' camiones':'1 camión'):(d.vehiculos>1?d.vehiculos+' camionetas':'1 camioneta'))+' '+(d.veh==='camion'?'completo':'completa')+(d.vehiculos>1?'s':'')+' · se cobra el vehículo'}</div>`:'');
     })():'')
     +`<div class="calc-rrow" style="border-top:1px solid var(--border);margin-top:5px;padding-top:7px;font-weight:800"><span>Total</span><span style="color:var(--gold)">${fPesos(sub+fl)}</span></div>
       <div style="font-size:.68rem;color:var(--text3);text-align:right;margin-top:3px">${calc.iva?'IVA '+cfgNum('iva',10.5)+'% incluido':'Sin IVA'} · dólar $${cfgNum('dolar',1485)}</div>`;
+}
+// Si escribio la localidad y salio del campo sin tocar la lupa ni elegir de la
+// lista, se busca sola (con una pausa por si justo estaba eligiendo de la lista).
+function calcLocAuto(){
+  setTimeout(()=>{
+    const e=document.getElementById('calc-loc');if(!e)return;
+    const v=e.value.trim().replace(/,\s*Argentina\s*$/i,'');
+    if(v&&v!==calc.loc&&calc.km==null)calcBuscarLoc();
+  },600);
 }
 function calcBuscarLoc(){
   const inp=document.getElementById('calc-loc'),txt=(inp.value||'').trim();
