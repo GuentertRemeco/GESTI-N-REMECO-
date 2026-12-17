@@ -1094,7 +1094,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v160';
+const VERSION='v161';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -3122,12 +3122,14 @@ function asContexto(){
     estado:v.estado||'',entrega:v.fecha_entrega||null,cargada:(v.created_at||'').split('T')[0],
     costo_producto:parseFloat(v.costo_producto)||0,
     telefono:v.telefono||'',cuit:v.cuit||'',
+    fabricante:v.fabricante||FAB_PROPIA,
     notas:(v.notas||'').slice(0,300)});
   const asig=ventasAsignadas();
   return{
     hoy:new Date().toISOString().split('T')[0],
     quien:(getPerfil().nombre||'').trim()||null,
     fabrica:'Metalúrgica Remeco, Colonia Menonita, La Pampa',
+    nota_fabricante:'Cada venta tiene el campo "fabricante": si es "'+FAB_PROPIA+'" la fabrica la fábrica; si es otra empresa, el producto se compra afuera y solo se carga para organizar fletes y entregas. Lo fabricado en la fábrica es lo del fabricante "'+FAB_PROPIA+'".',
     tarifa_camion_por_km:PRECIO_KM,
     ventas:ventas.slice(0,200).map(v=>({...chico(v),en_viaje:!ventaLibre(v,asig)})),
     viajes:[...viajesData].slice(0,60).map(vj=>{const p=parsePar(vj.paradas_snap);return{
@@ -3405,6 +3407,19 @@ function asResponder(txt){
     return asActividad(q);
   if(/pendiente|que (hago|tengo|falta)|atrasad|urgente|al dia|resolver|hoy/.test(q))
     return asPendientes();
+  // "Cuanto facturamos de lo que fabricamos nosotros / de lo que vendimos de otras empresas"
+  if(/cuanto|factur|vend|gan|total|monto|plata|ingres|resumen/.test(q)&&!/primero|cola|taller|falta fabricar|por fabricar/.test(q)){
+    const otras=fabricantesLista().filter(n=>n!==FAB_PROPIA);
+    const nom=otras.find(n=>q.includes(sinTildes(n)));
+    const pideOtras=/otra empresa|otras empresa|de afuera|compr|terceros|no fabric/.test(q);
+    const pidePropia=/remeco|fabricam|fabrico|fabricad|propi|nuestr/.test(q);
+    if(nom){const l=lista.filter(v=>v.fabricante===nom);return`<div class="as-tit">Ventas de ${esc(nom)}</div>`+asResumen(l,per.label)+nota;}
+    if(pideOtras||pidePropia||/por (empresa|fabricante)|quien fabric/.test(q)){
+      if(pideOtras&&!pidePropia){return`<div class="as-tit">Lo que no fabrica la fábrica</div>`+asResumen(lista.filter(v=>!esPropia(v)),per.label)+nota;}
+      if(pidePropia&&!pideOtras){return`<div class="as-tit">Fabricado en ${esc(FAB_PROPIA)}</div>`+asResumen(lista.filter(esPropia),per.label)+nota;}
+      return asRanking(lista,v=>v.fabricante||FAB_PROPIA,'Por empresa que fabrica',per.label,pideCantidad(q))+nota;
+    }
+  }
   if(/fabric|produc(ir|cion)|primero|cola|taller/.test(q))
     return asFabricar();
   if(/flete|cobr|km/.test(q)){const r=asFlete(q);if(r)return r;}
