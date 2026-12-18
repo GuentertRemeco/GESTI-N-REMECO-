@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Silos elevados reticulados</title>
-<meta name="claude:search" content="Plano de anteproyecto de una estructura metálica reticulada que sostiene dos silos de 60 toneladas en altura, con paso de camión por debajo para la descarga por gravedad. Muestra vista lateral y frontal acotadas, cortes de columna y nudo, y la comparación entre perfiles de alma llena y reticulado. Se puede cambiar el tipo de estructura y el material almacenado.">
+<meta name="claude:search" content="Plano de anteproyecto de una mesa metálica reticulada que levanta dos silos de chapa corrugada de base aérea de 60 toneladas, en línea, con paso de camión por debajo para la descarga por gravedad. Muestra vista lateral, vista frontal y planta del emparrillado acotadas, el detalle del nudo de apoyo y la comparación entre perfiles de alma llena y reticulado.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -12,7 +12,7 @@
 --bg:light-dark(#ffffff,#0f1114);--ink:light-dark(#141414,#ecebe7);--mut:light-dark(#5a5a58,#a3a29d);
 --rust:light-dark(#b23c22,#e2694c);--rustd:light-dark(#7d2410,#ff9a7d);--strip:light-dark(#9e321b,#5a1a0c);
 --silo:light-dark(#e4e8ec,#283039);--conc:light-dark(#c9c8c2,#4a4944);--trk:light-dark(#f2f2f0,#1c1f23);
---gal:light-dark(#ffd400,#ffd400);--zone:light-dark(#f4f4f1,#171a1e);--line:light-dark(#d6d5d0,#33363b)}
+--gal:#ffd400;--zone:light-dark(#f4f4f1,#171a1e);--line:light-dark(#d6d5d0,#33363b);--blue:light-dark(#2f6db5,#6aa3e8)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -41,14 +41,15 @@ svg{display:block;width:100%;height:auto}
 .kpis b{display:block;font:600 30px "Space Grotesk",sans-serif;line-height:1.1}
 .kpis span{font-size:14px;color:var(--mut)}
 .zone{background:var(--zone)}
-.verdict{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px)}
-@media(max-width:820px){.verdict{grid-template-columns:minmax(0,1fr)}}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px)}
+.plan{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+@media(max-width:820px){.two,.plan{grid-template-columns:minmax(0,1fr)}}
 .big{font:600 clamp(22px,2.6vw,28px)/1.2 "Space Grotesk",sans-serif;margin-bottom:14px}
 .big em{font-style:normal;color:var(--rust)}
 ol.cond{padding-left:22px;margin:0}
 ol.cond li{margin-bottom:10px}
 .bars .row{margin-bottom:18px}
-.bars .nm{display:flex;justify-content:space-between;font-size:15px;font-weight:600;margin-bottom:6px;gap:10px;flex-wrap:wrap}
+.bars .nm{font-size:15px;font-weight:600;margin-bottom:6px}
 .bars .bar{display:flex;align-items:center;gap:10px;margin-bottom:4px;font-size:14px}
 .bars .bar i{display:block;height:20px;border-radius:2px;flex:none}
 .bars .r i{background:var(--rust)}.bars .a i{background:var(--mut)}
@@ -63,8 +64,10 @@ th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);verti
 th{font-family:"Space Grotesk",sans-serif;font-weight:600}
 td:first-child{font-weight:600}
 .win{color:var(--rust);font-weight:600}
+ul.data{list-style:none;padding:0;margin:0 0 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+ul.data li{background:var(--bg);padding:10px 12px;font-size:14px;color:var(--mut)}
+ul.data b{display:block;color:var(--ink);font:600 20px "Space Grotesk",sans-serif}
 footer{border-top:1px solid var(--line)}
-/* svg */
 .s{stroke:var(--rust);stroke-width:2;fill:none;stroke-linecap:round}
 .s1{stroke:var(--rust);stroke-width:1.2;fill:none}
 .sf{fill:var(--rust);stroke:var(--rustd);stroke-width:1}
@@ -86,14 +89,16 @@ footer{border-top:1px solid var(--line)}
 .tr{fill:var(--rust);font:600 13px Inter,sans-serif}
 .sup{fill:var(--gal);stroke:var(--ink);stroke-width:1}
 .dash{stroke:var(--ink);stroke-width:1;stroke-dasharray:4 3;fill:none}
+.ib{stroke:var(--blue);stroke-width:4;fill:none;stroke-linecap:round}
+.tbl{fill:var(--blue);font:600 13px Inter,sans-serif}
 </style>
 </head>
 <body>
 
 <header class="band">
  <div class="in">
-  <h1>Sí, conviene reticulado: dos silos de 60 t sobre unas 6,5 t de acero en lugar de 12,5</h1>
-  <p>Anteproyecto de la estructura de carga aérea. El camión entra por abajo, se para bajo cada tolva y carga por gravedad. Columnas y vigas armadas con ángulos en lugar de perfiles de alma llena.</p>
+  <h1>Los dos silos van con sus patas sobre una mesa reticulada de unas 5 t de acero</h1>
+  <p>Silos de base aérea de 60 t, Ø 4,15 m, en línea. Igual que en las fotos de referencia: el silo se sube entero, con sus patas, y apoya sobre un emparrillado. El camión pasa por abajo con 4,80 m libres y carga uno detrás del otro.</p>
  </div>
 </header>
 
@@ -105,46 +110,89 @@ footer{border-top:1px solid var(--line)}
      <button id="tRet" data-v="ret" aria-pressed="true">Reticulado</button>
      <button id="tAlm" data-v="alm" aria-pressed="false">Alma llena</button>
     </div></div>
-   <div><span class="lbl">Material en el silo</span>
-    <div class="seg" id="segM">
-     <button id="mGr" data-v="gr" aria-pressed="true">Granos</button>
-     <button id="mCe" data-v="ce" aria-pressed="false">Cemento</button>
-     <button id="mAr" data-v="ar" aria-pressed="false">Arena</button>
+   <div><span class="lbl">Cómo apoya el silo</span>
+    <div class="seg" id="segA">
+     <button id="aPat" data-v="pat" aria-pressed="true">Con sus patas</button>
+     <button id="aAni" data-v="ani" aria-pressed="false">Sin patas, por el anillo</button>
     </div></div>
   </div>
   <div class="views">
    <figure>
-    <svg id="side" viewBox="0 0 770 600" role="img" aria-label="Vista lateral: dos silos en línea sobre tres pórticos, con el camión pasando por debajo y 4,80 m de altura libre"></svg>
-    <figcaption>Vista lateral, en el sentido de marcha. Las cruces de los costados no molestan porque el camión pasa al lado de ellas. Escala 1 m = 34 px.</figcaption>
+    <svg id="side" viewBox="0 0 770 540" role="img" aria-label="Vista lateral: dos silos de base aérea en línea sobre tres pórticos de 5 m, con el camión pasando por debajo y 4,80 m de altura libre"></svg>
+    <figcaption>Vista lateral, en el sentido de marcha. Escala 1 m = 34 px. Las cruces de los costados no molestan: el camión pasa al lado.</figcaption>
    </figure>
    <figure>
-    <svg id="front" viewBox="0 0 380 600" role="img" aria-label="Vista frontal: el pórtico deja 5 m de ancho y 4,80 m de alto libres; las cruces van solo por encima"></svg>
-    <figcaption>Vista frontal (por donde entra el camión). Abajo queda libre; las cruces y las cartelas van por encima de 4,80 m.</figcaption>
+    <svg id="front" viewBox="0 0 380 540" role="img" aria-label="Vista frontal: 4,20 m libres entre dados y 4,80 m de alto; las cartelas van por encima"></svg>
+    <figcaption>Vista frontal, por donde entra el camión. Abajo queda libre: nada de la estructura baja de 4,80 m.</figcaption>
    </figure>
   </div>
   <div class="kpis" id="kpis"></div>
-  <p class="small" style="margin-top:8px">Predimensionado de anteproyecto: los perfiles y cargas son orden de magnitud y no incluyen viento ni sismo. Lo tiene que calcular y firmar un profesional matriculado.</p>
+  <p class="small" style="margin-top:8px">Predimensionado de anteproyecto: perfiles y cargas en orden de magnitud. Lo tiene que calcular y firmar un profesional matriculado.</p>
  </div>
 </section>
 
 <section class="band zone">
- <div class="in verdict">
+ <div class="in plan">
+  <figure>
+   <svg viewBox="0 0 700 410" role="img" aria-label="Planta del emparrillado: cada silo apoya sus patas en 8 puntos sobre vigas tangentes y chaflanes que descargan en las vigas reticuladas perimetrales y en 6 columnas">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+    <g id="plan"></g>
+   </svg>
+   <figcaption>Planta a la altura de la mesa. Escala 1 m = 50 px. Los puntos amarillos son los apoyos: las patas del silo o, sin patas, las sillas del anillo.</figcaption>
+  </figure>
   <div>
-   <h2>Mi opinión de ingeniero</h2>
-   <p class="big">El reticulado es <em>la opción lógica</em> para esta altura. Es lo que se usa en silos aéreos de este porte.</p>
-   <p>Una columna de 9 m pandea. El reticulado lleva el acero lejos del eje, así que con mucho menos material la columna queda mucho más rígida, en las dos direcciones. Eso también ayuda contra el viento y el sismo, que con 120 t arriba son lo que manda.</p>
-   <p>Hay que cumplir tres condiciones:</p>
-   <ol class="cond">
-    <li><b>El silo apoya sobre nudos.</b> Cada silla del anillo tiene que caer en un nudo de la viga reticulada, nunca a mitad de un cordón.</li>
-    <li><b>Las columnas no arrancan del piso.</b> Arrancan de un dado de hormigón de 1,2 m con defensas. Si un camión rompe un cordón, la columna se cae.</li>
-    <li><b>La soldadura tiene que ser de taller serio:</b> nudos con chapa de nudo, soldadores calificados y control. Todo el reticulado vale lo que valen sus nudos.</li>
-   </ol>
+   <h2>Cómo apoya el silo</h2>
+   <p>Las patas del silo forman un círculo y las columnas un cuadrado de 5 × 5 m. Cada pata tiene que caer sobre una viga, así que la mesa lleva un emparrillado con un apoyo bajo cada pata (acá dibujé 8).</p>
+   <p><b style="color:var(--blue)">Vigas interiores</b> (UPN 200 o similar): cuatro tangentes al anillo y cuatro chaflanes en las esquinas. Por debajo de ellas cuelga la tolva, sin que nada la cruce.</p>
+   <p><b style="color:var(--rust)">Vigas reticuladas perimetrales</b> de 1,0 m de alto: reciben las vigas interiores en sus nudos y bajan todo a las 6 columnas.</p>
+   <p class="small">Si el silo tiene más patas, se agregan apoyos hasta igualar la cantidad. Contalas y medí el diámetro del círculo de patas.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="in two">
+  <div>
+   <h2>Datos del silo y cómo queda</h2>
+   <ul class="data">
+    <li><b>60 t</b>capacidad nominal</li>
+    <li><b>Ø 4,15 m</b>4 chapas de 11 pies por vuelta</li>
+    <li><b>5 anillos</b>cuerpo de unos 4,3 m</li>
+    <li><b>Tolva 35°</b>alto de unos 1,35 m</li>
+    <li><b>7,30 m</b>altura actual</li>
+    <li><b>≈ 13,1 m</b>elevado con patas (12,1 m sin patas)</li>
+   </ul>
+   <p class="small">Tomé 0,86 m por anillo y un techo de unos 30°. Con eso el anillo queda hoy a 1,8 m del piso, que coincide con la foto y con los 7,30 m de altura. Si el 35° es el techo y la tolva es de 45°, todo sube unos 0,6 m.</p>
   </div>
   <div class="bars">
-   <h3>Qué se gana y qué se paga</h3>
+   <h3>Reticulado contra alma llena, para esta mesa</h3>
    <p class="small">Estructura de soporte de los dos silos, sin chapa de silos. Orden de magnitud.</p>
    <div id="bars"></div>
-   <p style="font-size:15px">En Argentina el kilo de acero pesa más que la hora de taller, así que el reticulado suele salir más barato. Confirmalo con dos presupuestos de taller con el mismo plano.</p>
+   <p style="font-size:15px">En Argentina el kilo de acero pesa más que la hora de taller, así que el reticulado suele salir más barato. Confirmalo con dos presupuestos sobre el mismo plano.</p>
+  </div>
+ </div>
+</section>
+
+<section class="band zone">
+ <div class="in two">
+  <div>
+   <h2>Lo que manda en este caso</h2>
+   <p class="big">El caso crítico es el <em>silo vacío con viento</em>, no el silo lleno.</p>
+   <p>Vacío, el silo de chapa pesa apenas unas 3,5 t y presenta unos 25 m² al viento, ahora con el centro de empuje a unos 9 m de altura. En ese caso el momento de vuelco es del mismo orden que el peso que lo estabiliza. Las columnas del lado del viento pueden quedar <b>traccionadas</b>.</p>
+   <ol class="cond">
+    <li><b>Pernos de anclaje y bases</b> calculados a arrancamiento, con el peso propio de la zapata como contrapeso (CIRSOC 102).</li>
+    <li><b>Cada pata, abulonada</b> a la mesa, no solo apoyada: el silo vacío no se puede levantar ni correr.</li>
+    <li><b>Dados de 1,2 m y defensas</b> en las 6 columnas. Un golpe de camión a una columna reticulada la saca de servicio.</li>
+   </ol>
+  </div>
+  <div>
+   <h2>Lo que se agrega al silo</h2>
+   <ol class="cond">
+    <li><b>Compuerta guillotina</b> de 400 × 400 con cremallera, en lugar de la corredera original, y un mangón telescópico: con patas, la boca queda a unos 6,2 m y hay que bajar el grano unos 2 m hasta la batea.</li>
+    <li><b>Escalera:</b> la actual arranca del piso. Hay que agregar un tramo de unos 4,8 m con jaula, más una plataforma de servicio a la altura del anillo, con baranda.</li>
+    <li><b>Carga desde arriba:</b> la boca del techo queda a unos 12 m, así que el sinfín o la noria de llenado tiene que llegar ahí.</li>
+    <li><b>Montaje:</b> se iza el silo vacío, entero y con sus patas, con grúa. Se presenta sobre los apoyos y se abulona. La escalera puede ir pegada a una columna, como en tus fotos.</li>
+   </ol>
   </div>
  </div>
 </section>
@@ -157,10 +205,8 @@ footer{border-top:1px solid var(--line)}
     <svg viewBox="0 0 520 300" role="img" aria-label="Corte de columna reticulada de 450 mm con 4 ángulos frente a un HEB 240 a la misma escala">
      <text class="tb" x="20" y="24">Columna reticulada</text>
      <rect x="40" y="50" width="200" height="200" class="dash"/>
-     <path class="sf" d="M40 50h34v6h-28v28h-6z"/>
-     <path class="sf" d="M240 50h-34v6h28v28h6z"/>
-     <path class="sf" d="M40 250h34v-6h-28v-28h-6z"/>
-     <path class="sf" d="M240 250h-34v-6h28v-28h6z"/>
+     <path class="sf" d="M40 50h34v6h-28v28h-6z"/><path class="sf" d="M240 50h-34v6h28v28h6z"/>
+     <path class="sf" d="M40 250h34v-6h-28v-28h-6z"/><path class="sf" d="M240 250h-34v-6h28v-28h6z"/>
      <line class="br" x1="74" y1="53" x2="206" y2="247" stroke-dasharray="5 4"/>
      <line class="br" x1="43" y1="84" x2="237" y2="216" stroke-dasharray="5 4"/>
      <line class="dm" x1="40" y1="268" x2="240" y2="268"/><line class="dm" x1="40" y1="262" x2="40" y2="274"/><line class="dm" x1="240" y1="262" x2="240" y2="274"/>
@@ -173,41 +219,40 @@ footer{border-top:1px solid var(--line)}
    </figure>
    <div class="scroll">
     <table>
-     <thead><tr><th>Columna de 9,5 m</th><th>Reticulada 4 L 76×7</th><th>HEB 240</th></tr></thead>
+     <thead><tr><th>Columna de 5,4 m</th><th>Reticulada 4 L 76×7</th><th>HEB 240</th></tr></thead>
      <tbody>
       <tr><td>Sección de acero</td><td>40 cm²</td><td>106 cm²</td></tr>
       <tr><td>Peso por metro</td><td>≈ 38 kg/m (con celosía)</td><td>83 kg/m</td></tr>
       <tr><td>Radio de giro (eje débil)</td><td class="win">≈ 19 cm</td><td>6,1 cm</td></tr>
-      <tr><td>Esbeltez, tramo de 4,4 m</td><td class="win">≈ 23</td><td>≈ 72</td></tr>
+      <tr><td>Esbeltez, 5,4 m</td><td class="win">≈ 28</td><td>≈ 89</td></tr>
       <tr><td>Rigidez</td><td>Igual en las dos direcciones</td><td>Débil en un eje</td></tr>
      </tbody>
     </table>
-    <p class="small" style="margin-top:8px">La esbeltez del reticulado se verifica también con la del cordón entre nudos de celosía, según el reglamento CIRSOC 301.</p>
+    <p class="small" style="margin-top:8px">La esbeltez del cordón entre nudos de celosía también se verifica, según el CIRSOC 301.</p>
    </div>
    <figure>
-    <svg viewBox="0 0 520 300" role="img" aria-label="Nudo de la viga reticulada donde apoya la silla del silo, con chapa de nudo y rigidizador">
-     <text class="tb" x="20" y="24">Nudo de apoyo del silo</text>
+    <svg viewBox="0 0 520 300" role="img" aria-label="Nudo de la viga reticulada donde descarga la viga interior que recibe el anillo del silo">
+     <text class="tb" x="20" y="24">Nudo de apoyo</text>
      <rect x="20" y="120" width="480" height="14" class="sf"/>
      <rect x="20" y="250" width="480" height="14" class="sf"/>
-     <polygon points="200,134 320,134 300,200 220,200" fill="var(--conc)" stroke="var(--ink)" stroke-width="1" opacity=".9"/>
+     <polygon points="200,134 320,134 300,200 220,200" fill="var(--conc)" stroke="var(--ink)" stroke-width="1"/>
      <line class="s" x1="260" y1="134" x2="260" y2="250" stroke-width="10"/>
      <line class="s" x1="250" y1="190" x2="110" y2="250" stroke-width="10"/>
      <line class="s" x1="270" y1="190" x2="410" y2="250" stroke-width="10"/>
      <rect x="200" y="104" width="120" height="16" class="co"/>
      <path class="si" d="M215 104v-40h90v40z"/>
-     <line class="gr" x1="260" y1="104" x2="260" y2="64"/>
      <polygon points="260,40 250,56 270,56" class="ink"/>
-     <line class="ink" x1="260" y1="40" x2="260" y2="30" stroke="var(--ink)" stroke-width="2"/>
-     <text class="t" x="280" y="44">carga del silo</text>
-     <line class="ld" x1="320" y1="84" x2="360" y2="84"/><text class="t" x="366" y="88">silla del anillo</text>
-     <line class="ld" x1="320" y1="112" x2="360" y2="104"/><text class="t" x="366" y="108">placa de apoyo</text>
+     <line x1="260" y1="40" x2="260" y2="28" stroke="var(--ink)" stroke-width="2"/>
+     <text class="t" x="280" y="44">carga del anillo</text>
+     <line class="ld" x1="320" y1="84" x2="360" y2="84"/><text class="t" x="366" y="88">viga interior</text>
+     <line class="ld" x1="320" y1="112" x2="360" y2="104"/><text class="t" x="366" y="108">placa abulonada</text>
      <line class="ld" x1="305" y1="170" x2="400" y2="170"/><text class="t" x="406" y="174">chapa de nudo</text>
-     <line class="ld" x1="20" y1="127" x2="20" y2="127"/><text class="t" x="24" y="112">cordón superior 2 L</text>
+     <text class="t" x="24" y="112">cordón superior 2 L</text>
      <text class="t" x="24" y="290">cordón inferior 2 L</text>
      <text class="t" x="150" y="212">diagonal</text>
      <text class="t" x="268" y="236">montante</text>
     </svg>
-    <figcaption>La carga baja directo por el montante y las diagonales: el cordón no trabaja a flexión.</figcaption>
+    <figcaption>La carga baja por el montante y las diagonales: el cordón no trabaja a flexión.</figcaption>
    </figure>
   </div>
  </div>
@@ -215,164 +260,180 @@ footer{border-top:1px solid var(--line)}
 
 <section class="band zone">
  <div class="in">
-  <h2>Predimensionado de la solución reticulada</h2>
+  <h2>Predimensionado de la mesa reticulada</h2>
   <div class="cards">
-   <div><h3>Columnas (6)</h3><p>Cuatro ángulos L 76×7 (3") con 450 mm entre ejes. Celosía L 38×4 a 45° y diafragma horizontal cada 3 m más o menos. Placa base de 25 mm y 4 pernos de anclaje de 25 mm, verificados a tracción por vuelco.</p></div>
-   <div><h3>Vigas bajo silos</h3><p>Viga reticulada de 1,0 m de alto, tipo Warren con montantes. Cordones de 2 L 76×7 espalda con espalda, diagonales de 2 L 51×5. Van en sentido longitudinal y transversal, formando un emparrillado bajo cada silo.</p></div>
-   <div><h3>Arriostramientos</h3><p>Costados: cruces en toda la altura y puntal a 5,6 m. Frente y fondo: puntal a 5,6 m, cruces de 5,6 a 7,75 m y cartelas en las esquinas. Debajo de 4,80 m no va nada.</p></div>
-   <div><h3>Bases</h3><p>Dado de hormigón armado de 0,8 × 0,8 × 1,2 m sobre zapata de unos 2,2 × 2,2 m, con vigas de fundación que unen todo. La medida final sale del estudio de suelo.</p></div>
+   <div><h3>Columnas (6)</h3><p>Cuatro ángulos L 76×7 (3") con 450 mm entre ejes, en una grilla de 5 × 5 m. Celosía L 38×4 a 45° y diafragma cada 2,5 m más o menos. Placa base de 25 mm y 4 pernos de 25 mm verificados a tracción.</p></div>
+   <div><h3>Vigas reticuladas</h3><p>Perimetrales, de 1,0 m de alto. El cordón inferior nunca baja de 4,80 m: con patas va a +4,80 m y la mesa queda a +5,80 m. Cordones de 2 L 76×7, diagonales de 2 L 51×5. Dos longitudinales de 10 m y tres transversales de 5 m.</p></div>
+   <div><h3>Emparrillado</h3><p>Por silo: cuatro vigas tangentes y cuatro chaflanes, en UPN 200 o similar, con un apoyo bajo cada pata. Con 8 patas son unas 8 t por apoyo en servicio, con placa y bulones.</p></div>
+   <div><h3>Arriostramientos y bases</h3><p>Costados: una cruz por paño, del dado a la viga. Frente y fondo: nudo rígido entre columna y viga reticulada, con cartela solo si queda por encima de 4,80 m. Dados de 0,8 × 0,8 × 1,2 m sobre zapatas de unos 2,2 × 2,2 m unidas con vigas de fundación. La medida final sale del estudio de suelo.</p></div>
   </div>
  </div>
 </section>
 
 <section class="band">
  <div class="in">
-  <h2>Cuándo elegir cada uno</h2>
-  <div class="scroll">
-   <table>
-    <thead><tr><th>Criterio</th><th>Reticulado</th><th>Alma llena</th></tr></thead>
-    <tbody>
-     <tr><td>Peso de acero</td><td class="win">Aproximadamente la mitad</td><td>Doble</td></tr>
-     <tr><td>Mano de obra de taller</td><td>Más horas de corte y soldadura</td><td class="win">Menos piezas, más simple</td></tr>
-     <tr><td>Rigidez frente a viento y sismo</td><td class="win">Alta en las dos direcciones</td><td>Depende de la orientación del perfil</td></tr>
-     <tr><td>Golpe de camión</td><td>Muy sensible: dado y defensas obligatorios</td><td>Más tolerante, igual necesita defensas</td></tr>
-     <tr><td>Limpieza y corrosión</td><td>Los ángulos juntan polvo y grano; hay que pintar más aristas</td><td class="win">Superficies lisas, fácil de limpiar</td></tr>
-     <tr><td>Transporte y montaje</td><td class="win">Piezas livianas, grúa más chica</td><td>Piezas pesadas</td></tr>
-    </tbody>
-   </table>
+  <h2>Lo que muestran tus fotos de referencia</h2>
+  <div class="cards">
+   <div><h3>Mesas reticuladas en galería</h3><p>Columnas de 4 cordones con celosía en V, portales con vigas reticuladas y el silo arriba con sus patas. Es la solución de este plano. Funciona en la práctica y se ve liviana.</p></div>
+   <div><h3>Columnas sin defensa</h3><p>En las fotos con el camión, las columnas arrancan del piso y el camión pasa a centímetros. Yo no lo copiaría: dado de hormigón y defensa en cada columna.</p></div>
+   <div><h3>Marco de caños tipo escalera</h3><p>Dos caños con travesaños y sin diagonales: es un marco Vierendeel, mucho menos rígido. Sirve para tolvas chicas como las de la foto, no para 120 t a 6 m de altura.</p></div>
+   <div><h3>Estructura de alma llena abulonada</h3><p>Es la solución industrial para silos grandes: muy prolija y desarmable, pero con más acero y más cara. Para 2 × 60 t no se justifica.</p></div>
   </div>
-  <p style="margin-top:16px">Si el taller cobra caro la soldadura, una <b>solución mixta</b> funciona bien: columnas reticuladas (donde está la ventaja por pandeo) y vigas de apoyo de alma llena (cortas, con cargas concentradas y más simples de fabricar).</p>
  </div>
 </section>
 
 <footer class="band">
  <div class="in small">
-  <p>Supuestos: silos de Ø 4,5 m con tolva a 60°, boca de 400 mm y compuerta guillotina; gálibo de 4,80 m × 5,00 m; acero F-24. Normas de referencia: CIRSOC 301 (acero), 102 (viento), INPRES-CIRSOC 103 (sismo), 201 (hormigón) y EN 1991-4 (presiones en silos). Para cerrar el cálculo hacen falta la ubicación (define viento y sismo), el material, el camión y el estudio de suelo.</p>
+  <p>Supuestos: anillo de chapa de 0,86 m; patas originales de unos 1,8 m hasta el anillo; techo de unos 30°; tolva de 35° con boca de 300 mm; compuerta guillotina de 400 mm de alto; gálibo de 4,80 m; acero F-24; granos con densidad de 0,75 a 0,80 t/m³. Normas de referencia: CIRSOC 301 (acero), 102 (viento), INPRES-CIRSOC 103 (sismo), 201 (hormigón) y EN 1991-4 (presiones en silos). Falta definir el camión, la ubicación (para el viento) y el estudio de suelo.</p>
  </div>
 </footer>
 
 <script>
 {
-const MAT={gr:{n:'Granos',d:.75,c:4.2,sh:6},ce:{n:'Cemento',d:1.25,c:2.2,sh:5},ar:{n:'Arena',d:1.6,c:1.4,sh:4.5}};
-const RING=8.75,TB=7.75,STR=5.6,PED=1.2,GAL=4.8,R=2.25;
-let st={t:'ret',m:'gr'};
+const D=4.15,R=D/2,HOP=1.35,BODY=4.3,ROOF=1.2,PED=1.2,GAL=4.8,SPAN=5,LEG=1.8;
+let st={t:'ret',a:'pat'},TB,TAB,RING,OUT,TOP;
+const geo=()=>{const p=st.a==='pat';TB=p?4.8:5.6;TAB=TB+1;RING=p?TAB+LEG:TAB;OUT=RING-HOP;TOP=RING+BODY};
 const f=(n,d=1)=>n.toLocaleString('es-AR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const ln=(a,b,c,d,k)=>`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" class="${k}"/>`;
 const rc=(x,y,w,h,k)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" class="${k}"/>`;
 
-function make(cx0,W,cols,silos,span,front){
- const S=34,gy=565,X=m=>cx0+m*S,Y=m=>gy-m*S,ret=st.t==='ret',mt=MAT[st.m];
- const top=RING+mt.c;
+function make(cx0,W,cols,silos,front){
+ const S=34,gy=510,X=m=>cx0+m*S,Y=m=>gy-m*S,ret=st.t==='ret';
  let s='';
- // clearance
- const g0=front?-R:-1.2,g1=front?R:12.2;
+ const g0=front?-2.1:-1.2,g1=front?2.1:11.2;
  s+=rc(X(g0),Y(GAL),(g1-g0)*S,GAL*S,'ga')+ln(X(g0),Y(GAL),X(g1),Y(GAL),'gd');
- // ground
  s+=ln(10,gy,W-10,gy,'gr');
  for(let x=14;x<W-10;x+=14)s+=ln(x,gy+1,x-8,gy+9,'ht');
- // truck
  if(!front){
-  s+=rc(X(-0.8),Y(4.0),9.8*S,2.7*S,'tk');
-  for(let m=0.4;m<9;m+=1.6)s+=ln(X(m),Y(4.0),X(m),Y(1.3),'sm');
-  s+=rc(X(-0.9),Y(1.3),13*S,.25*S,'tk');
-  s+=`<path class="tk" d="M${X(9.6)} ${Y(1.2)}V${Y(3.7)}H${X(11.3)}L${X(11.8)} ${Y(2.6)}V${Y(1.2)}Z"/>`;
-  s+=`<path class="sm" style="opacity:.8" d="M${X(10.4)} ${Y(3.5)}H${X(11.2)}L${X(11.6)} ${Y(2.6)}H${X(10.4)}Z" fill="none"/>`;
-  for(const m of[0.3,1.4,2.5,8.6,11])s+=`<circle class="wh" cx="${X(m)}" cy="${Y(.5)}" r="${.5*S}"/>`;
+  s+=rc(X(-0.8),Y(4.0),9.0*S,2.7*S,'tk');
+  for(let m=0.4;m<8.2;m+=1.6)s+=ln(X(m),Y(4.0),X(m),Y(1.3),'sm');
+  s+=rc(X(-0.9),Y(1.3),12*S,.25*S,'tk');
+  s+=`<path class="tk" d="M${X(8.6)} ${Y(1.2)}V${Y(3.7)}H${X(10.3)}L${X(10.8)} ${Y(2.6)}V${Y(1.2)}Z"/>`;
+  s+=`<path class="sm" style="opacity:.8" fill="none" d="M${X(9.4)} ${Y(3.5)}H${X(10.2)}L${X(10.6)} ${Y(2.6)}H${X(9.4)}Z"/>`;
+  for(const m of[0.3,1.4,2.5,7.6,10])s+=`<circle class="wh" cx="${X(m)}" cy="${Y(.5)}" r="${.5*S}"/>`;
  }else{
   s+=rc(X(-1.3),Y(4.0),2.6*S,2.7*S,'tk')+rc(X(-1.3),Y(1.3),2.6*S,.3*S,'tk');
   s+=rc(X(-1.25),Y(1.0),.7*S,1.0*S,'wh')+rc(X(.55),Y(1.0),.7*S,1.0*S,'wh');
   s+=rc(X(-1.2),Y(1.55),.3*S,.18*S,'sup')+rc(X(.9),Y(1.55),.3*S,.18*S,'sup');
  }
- // silos
  for(const c of silos){
-  s+=`<path class="si" d="M${X(c)} ${Y(top+.6)}L${X(c+R)} ${Y(top)}V${Y(RING)}L${X(c+.2)} ${Y(GAL+.4)}H${X(c-.2)}L${X(c-R)} ${Y(RING)}V${Y(top)}Z"/>`;
-  for(let h=RING+1.2;h<top-.2;h+=1.2)s+=ln(X(c-R),Y(h),X(c+R),Y(h),'sm');
-  s+=rc(X(c-.3),Y(GAL+.4),.6*S,.4*S,'wh');
-  s+=`<path class="dash" d="M${X(c-.18)} ${Y(GAL)}L${X(c-.25)} ${Y(4.1)}M${X(c+.18)} ${Y(GAL)}L${X(c+.25)} ${Y(4.1)}"/>`;
-  s+=rc(X(c-.25),Y(top+.85),.5*S,.35*S,'si');
+  s+=`<path class="si" d="M${X(c)} ${Y(TOP+ROOF)}L${X(c+R)} ${Y(TOP)}V${Y(RING)}L${X(c+.15)} ${Y(OUT)}H${X(c-.15)}L${X(c-R)} ${Y(RING)}V${Y(TOP)}Z"/>`;
+  for(let h=RING+.86;h<TOP-.1;h+=.86)s+=ln(X(c-R),Y(h),X(c+R),Y(h),'sm');
+  for(let h=RING+.2;h<TOP;h+=.2)s+=ln(X(c-R),Y(h),X(c+R),Y(h),'sm').replace('class="sm"','class="sm" style="opacity:.12"');
+  s+=rc(X(c-.3),Y(OUT),.6*S,.4*S,'wh');
+  s+=`<path class="dash" d="M${X(c-.15)} ${Y(OUT-.4)}L${X(c-.25)} ${Y(4.1)}M${X(c+.15)} ${Y(OUT-.4)}L${X(c+.25)} ${Y(4.1)}"/>`;
+  s+=rc(X(c-.25),Y(TOP+ROOF+.25),.5*S,.3*S,'si');
  }
- // pedestals + columns
  for(const c of cols){
   s+=rc(X(c-.4),Y(PED),.8*S,PED*S,'co');
   if(ret){
-   s+=ln(X(c-.25),Y(PED),X(c-.25),Y(RING),'s')+ln(X(c+.25),Y(PED),X(c+.25),Y(RING),'s');
+   s+=ln(X(c-.25),Y(PED),X(c-.25),Y(TAB),'s')+ln(X(c+.25),Y(PED),X(c+.25),Y(TAB),'s');
    let p=`M${X(c-.25)} ${Y(PED)}`,k=1;
-   for(let h=PED+.5;h<=RING;h+=.5,k=-k)p+=`L${X(c+.25*k)} ${Y(h)}`;
+   for(let h=PED+.5;h<=TAB;h+=.5,k=-k)p+=`L${X(c+.25*k)} ${Y(h)}`;
    s+=`<path class="s1" d="${p}"/>`+ln(X(c-.4),Y(PED),X(c+.4),Y(PED),'s');
-  }else s+=rc(X(c-.12),Y(RING),.24*S,(RING-PED)*S,'sf');
+  }else s+=rc(X(c-.12),Y(TAB),.24*S,(TAB-PED)*S,'sf');
  }
- // bracing
  for(let i=0;i<cols.length-1;i++){
   const a=cols[i]+.25,b=cols[i+1]-.25;
-  s+=ln(X(a),Y(STR),X(b),Y(STR),'br');
-  s+=ln(X(a),Y(STR),X(b),Y(TB),'br')+ln(X(a),Y(TB),X(b),Y(STR),'br');
-  if(!front)s+=ln(X(a),Y(PED+.3),X(b),Y(STR),'br')+ln(X(a),Y(STR),X(b),Y(PED+.3),'br');
-  else s+=ln(X(a),Y(5.0),X(a+.7),Y(STR),'s')+ln(X(b),Y(5.0),X(b-.7),Y(STR),'s');
+  if(!front)s+=ln(X(a),Y(PED+.3),X(b),Y(TB),'br')+ln(X(a),Y(TB),X(b),Y(PED+.3),'br');
+  else if(TB-.7>GAL)s+=ln(X(a),Y(TB-.7),X(a+.8),Y(TB),'s')+ln(X(b),Y(TB-.7),X(b-.8),Y(TB),'s');
  }
- // beam
- const b0=cols[0]-.25,b1=cols[cols.length-1]+.25;
- const nodes=[];
- for(let i=0;i<cols.length-1;i++)for(let j=0;j<4;j++)nodes.push(cols[i]+span/4*j);
+ const b0=cols[0]-.25,b1=cols[cols.length-1]+.25,nodes=[];
+ for(let i=0;i<cols.length-1;i++)for(let j=0;j<4;j++)nodes.push(cols[i]+SPAN/4*j);
  nodes.push(cols[cols.length-1]);
  if(ret){
-  s+=ln(X(b0),Y(RING),X(b1),Y(RING),'s')+ln(X(b0),Y(TB),X(b1),Y(TB),'s');
-  nodes.forEach((n,i)=>{s+=ln(X(n),Y(TB),X(n),Y(RING),'s1');if(i<nodes.length-1){const m=nodes[i+1];s+=i%2?ln(X(n),Y(TB),X(m),Y(RING),'s1'):ln(X(n),Y(RING),X(m),Y(TB),'s1')}});
- }else s+=rc(X(b0),Y(RING),(b1-b0)*S,.34*S,'sf');
- // silo supports
- for(const c of silos)for(const d of[-span/4,span/4])s+=`<polygon class="sup" points="${X(c+d)},${Y(RING)} ${X(c+d)-6},${Y(RING)-9} ${X(c+d)+6},${Y(RING)-9}"/>`;
- return {s,X,Y,S,gy,top};
+  s+=ln(X(b0),Y(TAB),X(b1),Y(TAB),'s')+ln(X(b0),Y(TB),X(b1),Y(TB),'s');
+  nodes.forEach((n,i)=>{s+=ln(X(n),Y(TB),X(n),Y(TAB),'s1');if(i<nodes.length-1){const m=nodes[i+1];s+=i%2?ln(X(n),Y(TB),X(m),Y(TAB),'s1'):ln(X(n),Y(TAB),X(m),Y(TB),'s1')}});
+ }else s+=rc(X(b0),Y(TAB),(b1-b0)*S,.3*S,'sf');
+ for(const c of silos)for(const d of[-R,-0.86,0.86,R]){
+  if(st.a==='pat'){s+=ln(X(c+d),Y(TAB),X(c+d),Y(RING),'ib');s+=ln(X(c+d),Y(TAB+.5),X(c+d*.45),Y(RING-HOP*(1-.45)),'ib').replace('ib"','ib" style="stroke-width:2"')}
+  s+=`<polygon class="sup" points="${X(c+d)},${Y(TAB)} ${X(c+d)-6},${Y(TAB)-9} ${X(c+d)+6},${Y(TAB)-9}"/>`}
+ return {s,X,Y,gy};
 }
-
 function dimV(X,Y,xm,h0,h1,txt,cls='t'){
  const x=X(xm);
  return ln(x,Y(h0),x,Y(h1),'dm')+ln(x-5,Y(h0),x+5,Y(h0),'dm')+ln(x-5,Y(h1),x+5,Y(h1),'dm')+
  `<text class="${cls}" transform="translate(${x-6} ${(Y(h0)+Y(h1))/2}) rotate(-90)" text-anchor="middle">${txt}</text>`;
 }
-function lab(px,py,tx,ty,txt,cls='t'){return ln(px,py,tx-4,ty-4,'ld')+`<text class="${cls}" x="${tx}" y="${ty}">${txt}</text>`}
+const lab=(px,py,tx,ty,txt,cls='t')=>ln(px,py,tx-4,ty-4,'ld')+`<text class="${cls}" x="${tx}" y="${ty}">${txt}</text>`;
 
 function draw(){
- const ret=st.t==='ret',mt=MAT[st.m];
- let o=make(150,770,[0,5.5,11],[2.75,8.25],5.5,false),{s,X,Y,top}=o;
- s+=dimV(X,Y,-1.6,0,GAL,'4,80 libre','tr')+dimV(X,Y,-2.5,0,RING,'8,75 apoyo')+dimV(X,Y,-3.3,0,top+.6,f(top+.6,2)+' total');
- const lx=X(12.2)+14;
- s+=lab(X(10.2),Y(top+.2),lx,Y(top+.4),'Silo Ø 4,5 m · 60 t','tb');
- s+=lab(X(11.25),Y(8.25),lx,Y(8.6),ret?'Viga reticulada h 1,0 m':'Viga HEB 340');
- s+=lab(X(11.25),Y(6.8),lx,Y(7.0),ret?'Columna 4 L 76×7':'Columna HEB 240');
- s+=lab(X(11),Y(STR),lx,Y(STR+.1),'Puntal y cruces');
- s+=lab(X(8.55),Y(5.0),lx,Y(4.9),'Compuerta guillotina');
- s+=lab(X(11.4),Y(.7),lx,Y(.7),'Dado H°A° 1,2 m');
- s+=lab(X(8.25+1.375),Y(RING)-6,lx,Y(9.35),'Apoyo sobre nudo','tr');
+ geo();const ret=st.t==='ret',pat=st.a==='pat';
+ let o=make(170,770,[0,5,10],[2.5,7.5],false),{s,X,Y}=o;
+ s+=dimV(X,Y,-1.6,0,GAL,'4,80 libre','tr')+dimV(X,Y,-2.6,0,TAB,f(TAB,2)+' mesa')+dimV(X,Y,-3.6,0,TOP+ROOF,f(TOP+ROOF,1)+' total');
+ const lx=X(11.6)+14;
+ s+=lab(X(9.6),Y(TOP-.6),lx,Y(TOP-.4),'Silo Ø 4,15 m · 60 t','tb');
+ s+=lab(X(7.5+R),Y(TAB)-6,lx,Y(TAB+.9),pat?'Patas del silo sobre la mesa':'Apoyo del anillo','tr');
+ s+=lab(X(10.25),Y(TB+.5),lx,Y(TB+.5),ret?'Viga reticulada h 1,0 m':'Viga HEB 300');
+ s+=lab(X(10.25),Y(2.6),lx,Y(2.8),ret?'Columna 4 L 76×7':'Columna HEB 240');
+ s+=lab(X(7.8),Y(OUT-.2),lx,Y(TB-.6),pat?'Compuerta y mangón':'Compuerta guillotina');
+ s+=lab(X(10.4),Y(.7),lx,Y(.7),'Dado H°A° 1,2 m');
  document.getElementById('side').innerHTML=s;
 
- o=make(190,380,[-2.5,2.5],[0],5,true);({s,X,Y}=o);
+ o=make(190,380,[-2.5,2.5],[0],true);({s,X,Y}=o);
  s+=dimV(X,Y,3.5,0,GAL,'4,80 m libre','tr');
- s+=ln(X(-2.25),o.gy+22,X(2.25),o.gy+22,'dm')+ln(X(-2.25),o.gy+16,X(-2.25),o.gy+28,'dm')+ln(X(2.25),o.gy+16,X(2.25),o.gy+28,'dm');
- s+=`<text class="tr" x="${X(0)}" y="${o.gy+18}" text-anchor="middle">4,50 m libre</text>`;
+ s+=ln(X(-2.1),o.gy+22,X(2.1),o.gy+22,'dm')+ln(X(-2.1),o.gy+16,X(-2.1),o.gy+28,'dm')+ln(X(2.1),o.gy+16,X(2.1),o.gy+28,'dm');
+ s+=`<text class="tr" x="${X(0)}" y="${o.gy+18}" text-anchor="middle">4,20 m libre</text>`;
  document.getElementById('front').innerHTML=s;
 
- const vol=60/mt.d,cen=(60+mt.sh)/2+1.5;
+ const cen=(60+3.5)/2+1;
  document.getElementById('kpis').innerHTML=[
-  [f(top+.6,1)+' m','altura total al techo del silo'],
-  [f(vol,0)+' m³','volumen de cada silo ('+mt.n.toLowerCase()+')'],
+  [f(TOP+ROOF,1)+' m','altura total (hoy 7,30 m)'],
+  [pat?'Sin tocar':'Sin patas',pat?'el silo va como viene de fábrica':'hay que desarmar las patas'],
   ['≈ '+f(cen,0)+' t','columna central en servicio'],
   ['≈ '+f(cen*1.4,0)+' t','columna central mayorada'],
-  [ret?'≈ 6,5 t':'≈ 12,5 t','acero de la estructura']
+  [ret?'≈ 5 t':'≈ 9 t','acero de la mesa']
  ].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
- for(const [g,v] of[['segT',st.t],['segM',st.m]])
-  document.querySelectorAll('#'+g+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+ for(const [g,v] of[['segT',st.t],['segA',st.a]])document.querySelectorAll('#'+g+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
 }
 
-const BARS=[['Acero de estructura','t',6.5,12.5],['Horas de taller','h',520,300],['Superficie a pintar','m²',240,210]];
-document.getElementById('bars').innerHTML=BARS.map(([n,u,r,a])=>{const m=Math.max(r,a);
- return `<div class="row"><div class="nm"><span>${n}</span></div>
- <div class="bar r"><i style="width:${r/m*70}%"></i>${f(r,r<20?1:0)} ${u} reticulado</div>
- <div class="bar a"><i style="width:${a/m*70}%"></i>${f(a,a<20?1:0)} ${u} alma llena</div></div>`}).join('');
+function plan(){
+ const S=50,X=m=>70+m*S,Y=m=>190-m*S;
+ let s='';
+ // truck lane
+ s+=`<rect x="${X(-1.2)}" y="${Y(1.3)}" width="${12.4*S}" height="${2.6*S}" class="ga"/>`;
+ s+=`<line x1="${X(-1.1)}" y1="${Y(0)}" x2="${X(11.1)}" y2="${Y(0)}" stroke="currentColor" style="color:var(--mut)" stroke-width="1.5" stroke-dasharray="8 6" marker-end="url(#ar)"/>`;
+ // perimeter trusses
+ for(const y of[-2.5,2.5])s+=ln(X(0),Y(y),X(10),Y(y),'s').replace('stroke-width','')+ln(X(0),Y(y),X(10),Y(y),'s');
+ for(const x of[0,5,10])s+=ln(X(x),Y(-2.5),X(x),Y(2.5),'s');
+ for(const c of[2.5,7.5]){
+  const t=R,ch=0.86;
+  // tangent beams
+  s+=ln(X(c-t),Y(-2.5),X(c-t),Y(2.5),'ib')+ln(X(c+t),Y(-2.5),X(c+t),Y(2.5),'ib');
+  s+=ln(X(c-t),Y(t),X(c+t),Y(t),'ib')+ln(X(c-t),Y(-t),X(c+t),Y(-t),'ib');
+  for(const [a,b] of[[1,1],[1,-1],[-1,1],[-1,-1]])s+=ln(X(c+a*t),Y(b*ch),X(c+a*ch),Y(b*t),'ib');
+  s+=`<circle cx="${X(c)}" cy="${Y(0)}" r="${R*S}" fill="none" stroke="var(--ink)" stroke-width="1.6" stroke-dasharray="7 4"/>`;
+  s+=`<circle cx="${X(c)}" cy="${Y(0)}" r="${.15*S}" class="wh"/>`;
+  const sp=[[t,0],[-t,0],[0,t],[0,-t]].concat([[1,1],[1,-1],[-1,1],[-1,-1]].map(([a,b])=>[a*R/Math.SQRT2,b*R/Math.SQRT2]));
+  for(const [dx,dy] of sp)s+=`<circle cx="${X(c+dx)}" cy="${Y(dy)}" r="6" class="sup"/>`;
+ }
+ for(const x of[0,5,10])for(const y of[-2.5,2.5])s+=`<rect x="${X(x)-11}" y="${Y(y)-11}" width="22" height="22" class="sf"/>`;
+ s+=`<text class="t" x="${X(2.5)}" y="${Y(0)+26}" text-anchor="middle">boca</text>`;
+ s+=`<text class="tb" x="${X(10.5)}" y="${Y(0)-10}">camión</text>`;
+ s+=`<text class="tr" x="${X(0)}" y="${Y(2.5)-20}">viga reticulada perimetral</text>`;
+ s+=`<text class="tbl" x="${X(5)+0}" y="${Y(-2.5)+30}" text-anchor="middle">vigas interiores: 4 tangentes + 4 chaflanes</text>`;
+ s+=`<text class="t" x="${X(10)+16}" y="${Y(2.5)+4}">columna</text>`;
+ // dims
+ s+=ln(X(0),Y(-2.5)+50,X(5),Y(-2.5)+50,'dm')+ln(X(5),Y(-2.5)+50,X(10),Y(-2.5)+50,'dm');
+ for(const x of[0,5,10])s+=ln(X(x),Y(-2.5)+44,X(x),Y(-2.5)+56,'dm');
+ s+=`<text class="t" x="${X(2.5)}" y="${Y(-2.5)+70}" text-anchor="middle">5,00</text><text class="t" x="${X(7.5)}" y="${Y(-2.5)+70}" text-anchor="middle">5,00</text>`;
+ s+=ln(X(-.9),Y(2.5),X(-.9),Y(-2.5),'dm')+ln(X(-.9)-6,Y(2.5),X(-.9)+6,Y(2.5),'dm')+ln(X(-.9)-6,Y(-2.5),X(-.9)+6,Y(-2.5),'dm');
+ s+=`<text class="t" transform="translate(${X(-.9)-8} ${Y(0)}) rotate(-90)" text-anchor="middle">5,00</text>`;
+ document.getElementById('plan').innerHTML=s;
+}
 
-for(const g of['segT','segM'])document.getElementById(g).addEventListener('click',e=>{
+const BARS=[['Acero de la mesa','t',5,9],['Horas de taller','h',420,260],['Superficie a pintar','m²',200,170]];
+document.getElementById('bars').innerHTML=BARS.map(([n,u,r,a])=>{const m=Math.max(r,a);
+ return `<div class="row"><div class="nm">${n}</div>
+ <div class="bar r"><i style="width:${r/m*65}%"></i>${f(r,0)} ${u} reticulado</div>
+ <div class="bar a"><i style="width:${a/m*65}%"></i>${f(a,0)} ${u} alma llena</div></div>`}).join('');
+
+for(const g of['segT','segA'])document.getElementById(g).addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
- st[g==='segT'?'t':'m']=b.dataset.v;draw();window.claude?.hot?.snapshot(()=>st);
+ st[g==='segT'?'t':'a']=b.dataset.v;draw();window.claude?.hot?.snapshot(()=>st);
 });
-const start=d=>{if(d&&d.t&&d.m)st={t:d.t,m:d.m};draw()};
+plan();
+const start=d=>{if(d&&d.t)st={t:d.t,a:d.a||'pat'};draw()};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>
