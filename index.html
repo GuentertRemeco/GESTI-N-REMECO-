@@ -1094,7 +1094,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v161';
+const VERSION='v162';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -3407,6 +3407,15 @@ function asResponder(txt){
     return asActividad(q);
   if(/pendiente|que (hago|tengo|falta)|atrasad|urgente|al dia|resolver|hoy/.test(q))
     return asPendientes();
+  // "Cuantos productos se fabricaron en Remeco": unidades, no plata
+  if(/cuant(os|as)/.test(q)&&/producto|silo|unidad|autoconsumo|equipo|fabricad|fabricaron|fabrico|fabricamos|fabricamos/.test(q)&&!/factur|gan|plata|\$/.test(q)){
+    const otras=fabricantesLista().filter(n=>n!==FAB_PROPIA);
+    const nom=otras.find(n=>q.includes(sinTildes(n)));
+    if(nom)return asUnidades(lista.filter(v=>v.fabricante===nom),'Productos de '+nom,per.label)+nota;
+    if(/otra empresa|otras empresa|de afuera|compr|terceros|no fabric/.test(q))
+      return asUnidades(lista.filter(v=>!esPropia(v)),'Productos que no fabrica la fábrica',per.label)+nota;
+    return asUnidades(lista.filter(esPropia),'Productos de '+FAB_PROPIA,per.label)+nota;
+  }
   // "Cuanto facturamos de lo que fabricamos nosotros / de lo que vendimos de otras empresas"
   if(/cuanto|factur|vend|gan|total|monto|plata|ingres|resumen/.test(q)&&!/primero|cola|taller|falta fabricar|por fabricar/.test(q)){
     const otras=fabricantesLista().filter(n=>n!==FAB_PROPIA);
@@ -3452,6 +3461,20 @@ function asResponder(txt){
     return asResumen(lista,per.label)+nota;
 
   return null; // no lo entendio: lo intenta la IA, y si no esta prendida muestra la ayuda
+}
+// "Cuantos productos se fabricaron": unidades, no plata. Se separa lo ya
+// fabricado (listo para entregar en adelante) de lo que todavia esta en cola.
+function asUnidades(l,titulo,label){
+  const hechas=l.filter(v=>['Listo para entregar','En camino','Entregado'].includes(v.estado));
+  const cola=l.filter(v=>!['Listo para entregar','En camino','Entregado'].includes(v.estado));
+  const un=a=>a.reduce((t,v)=>t+cantidadDe(v),0);
+  const fila=(k,v,c)=>`<div class="as-dato"><span class="k">${k}</span><span class="v"${c?` style="color:${c}"`:''}>${v}</span></div>`;
+  if(!l.length)return`<div>No tengo ventas para eso en <b>${esc(label)}</b>.</div>`;
+  return`<div class="as-tit">${esc(titulo)}</div><div class="as-sub">${esc(label)}</div>`
+    +fila('Productos vendidos',un(l))
+    +fila('Ya fabricados',un(hechas),'var(--green)')
+    +fila('Todavía por fabricar',un(cola),cola.length?'var(--yellow)':'')
+    +asRanking(l,v=>{const a=productosDe(v)[0];return a?vdBaseProd(a):'—';},'Por producto',label,true);
 }
 function asAyuda(){
   return`<div class="as-tit">Lo que te puedo contestar</div>
