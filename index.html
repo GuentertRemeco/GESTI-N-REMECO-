@@ -1094,7 +1094,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v164';
+const VERSION='v165';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -1826,7 +1826,7 @@ function cfgNum(k,porDefecto){const v=CFG[k];return (v==null||isNaN(v))?porDefec
 const BASE_SOLO_ID='__base__';
 function baseSolaRef(){
   return{id:BASE_SOLO_ID,tipo:'comedero',modelo:'Cambio de base',usd:cfgNum('base_fibra',1077),activo:true,
-         descripciones:{'35':'Cambio de base de fibra para silo comedero'}};
+         descripciones:{'35':'Cambio de base de fibra para autoconsumo de 12 tn'}};
 }
 function precioSilo(modeloId,{cono=35,fibra=false,margen=0}={}){
   if(modeloId===BASE_SOLO_ID)fibra=false; // el precio ya es el de la base
@@ -5559,7 +5559,7 @@ function calcRender(){
   cont.innerHTML=calcSilos.map((s,i)=>{
     const ms=calcModelos(s.tipo);
     const capLbl=s.tipo==='aereo'?'Capacidad silos en altura':'Capacidad silos Comederos';
-    const opciones=`<option value="">Seleccionar...</option>`+(s.tipo==='comedero'?`<option value="${BASE_SOLO_ID}" ${s.id===BASE_SOLO_ID?'selected':''}>Cambio de base (solo la base)</option>`:'')+ms.map(p=>`<option value="${p.id}" ${String(p.id)===String(s.id)?'selected':''}>${esc(p.modelo)}</option>`).join('');
+    const opciones=`<option value="">Seleccionar...</option>`+(s.tipo==='comedero'?`<option value="${BASE_SOLO_ID}" ${s.id===BASE_SOLO_ID?'selected':''}>Cambio de base (autoconsumo 12tn)</option>`:'')+ms.map(p=>`<option value="${p.id}" ${String(p.id)===String(s.id)?'selected':''}>${esc(p.modelo)}</option>`).join('');
     let extra='';
     if(s.id&&s.tipo==='aereo'){
       const conos=conosDe(calcRef(s));
