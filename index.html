@@ -1094,7 +1094,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v165';
+const VERSION='v166';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -1826,7 +1826,7 @@ function cfgNum(k,porDefecto){const v=CFG[k];return (v==null||isNaN(v))?porDefec
 const BASE_SOLO_ID='__base__';
 function baseSolaRef(){
   return{id:BASE_SOLO_ID,tipo:'comedero',modelo:'Cambio de base',usd:cfgNum('base_fibra',1077),activo:true,
-         descripciones:{'35':'Cambio de base de fibra para autoconsumo de 12 tn'}};
+         descripciones:{'35':'Cambio de base de fibra para silo comedero autoconsumo 12tn, base 3.95mts de diámetro, para cilindro de 3.15mts de diámetro. No incluye el techo'}};
 }
 function precioSilo(modeloId,{cono=35,fibra=false,margen=0}={}){
   if(modeloId===BASE_SOLO_ID)fibra=false; // el precio ya es el de la base
