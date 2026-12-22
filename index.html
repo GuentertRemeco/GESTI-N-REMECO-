@@ -584,6 +584,7 @@ button{border:none;cursor:pointer;border-radius:7px;font-size:.78rem;font-weight
     </div>
     <div id="recordatoriosBox"></div>
     <div id="avisosBox"></div>
+    <div id="ic-alcance" style="display:none;gap:6px;margin:0 0 8px"></div>
     <div class="ini-cards-big">
       <div class="ic-big" onclick="abrirGrafico()" style="cursor:pointer" title="Ver el mes a mes">
         <div class="ic-label" id="ic-lbl-fact">Facturado · <span id="ic-mes"></span></div><div class="ic-val" id="ic-fact">$0</div><div class="ic-sub" id="ic-fact-sub"></div>
@@ -1040,6 +1041,14 @@ button{border:none;cursor:pointer;border-radius:7px;font-size:.78rem;font-weight
         <div id="cfg-body-precios" style="display:none;margin-top:14px"><div id="cfg-precios-lista"></div></div>
       </div>
 
+      <div id="cfg-costos-card" style="display:none;background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:16px;margin-top:12px">
+        <div onclick="toggleCfg('costos')" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer">
+          <div class="inicio-stitle" style="margin:0;display:flex;align-items:center;gap:7px"><span data-ico="precios" style="width:15px;height:15px"></span>Costos de fabricación</div>
+          <span id="cfg-arr-costos" style="color:var(--gold);font-size:.8rem">▶</span>
+        </div>
+        <div id="cfg-body-costos" style="display:none;margin-top:14px"><div id="cfg-costos-lista"></div></div>
+      </div>
+
       <div id="cfg-equipo-card" style="display:none;background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:16px;margin-top:12px">
         <div onclick="toggleCfg('equipo')" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer">
           <div class="inicio-stitle" style="margin:0;display:flex;align-items:center;gap:7px"><span data-ico="equipo" style="width:15px;height:15px"></span>Mis vendedores</div>
@@ -1095,7 +1104,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v167';
+const VERSION='v169';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -1699,7 +1708,7 @@ function abrirConfig(){
   document.getElementById('cfg-ajuste-comedero').value=cfgNum('ajuste_comedero',0)||'';
   renderCapacidades();renderTarifasManual();renderTarifasAncho();renderTarifasModelo();
   const rc=document.getElementById('cfg-ranking-card');
-  const esPrincipal=authedEmail===MAIN_EMAIL;
+  const esPrincipal=(miRol==='admin');
   // El ranking lo ven todos los vendedores: si no lo ven, no hay con quién competir.
   if(rc)rc.style.display='block';
   // La ganancia sí queda solo para el dueño: deja ver los costos y el margen.
@@ -1709,8 +1718,9 @@ function abrirConfig(){
   const ec=document.getElementById('cfg-equipo-card');if(ec)ec.style.display=(miRol==='admin')?'block':'none';
   const sc=document.getElementById('cfg-sug-card');if(sc)sc.style.display=(miRol==='admin')?'block':'none';
   const pc=document.getElementById('cfg-precios-card');if(pc)pc.style.display=(miRol==='admin')?'block':'none';
+  const cc=document.getElementById('cfg-costos-card');if(cc)cc.style.display=(miRol==='admin')?'block':'none';
   // Arrancan todas cerradas
-  ['flete','tarifas','busc','aviso','rank','precios','equipo','hist'].forEach(k=>{const b=document.getElementById('cfg-body-'+k),a=document.getElementById('cfg-arr-'+k);if(b)b.style.display='none';if(a)a.textContent='▶';});
+  ['flete','tarifas','busc','aviso','rank','precios','costos','equipo','hist'].forEach(k=>{const b=document.getElementById('cfg-body-'+k),a=document.getElementById('cfg-arr-'+k);if(b)b.style.display='none';if(a)a.textContent='▶';});
   document.getElementById('configScreen').style.display='flex';
 }
 // Entra directo a la parte de Flete de Configuracion, ya abierta
@@ -1729,6 +1739,7 @@ function toggleCfg(k){
   if(!open&&k==='sug')cargarSugerencias();
   if(!open&&k==='rank')cargarRanking();
   if(!open&&k==='precios')cargarListaPrecios();
+  if(!open&&k==='costos')cargarListaCostos();
   if(!open&&k==='equipo')cargarMiEquipo();
   if(!open&&k==='hist')renderHistorialCfg();
 }
@@ -1888,6 +1899,48 @@ async function guardarPrecios(){
   }catch(e){toast('Error: '+(e.message||e));return;}
   await cargarPrecios();
   toast('💲 Lista de precios guardada',5000);
+}
+
+// ── EDITOR DE COSTOS (solo administradores) ──────────────────
+async function cargarListaCostos(){
+  const el=document.getElementById('cfg-costos-lista');if(!el)return;
+  el.innerHTML='<div class="sp"></div>';
+  await cargarPrecios();await cargarCostos();
+  const inp='width:130px;flex-shrink:0;background:var(--bg3);border:1px solid var(--border2);color:var(--text);border-radius:7px;padding:7px 9px;font-size:.82rem;font-family:inherit;text-align:right';
+  const fila=(tipo,modelo,etq)=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
+      <span style="flex:1;min-width:0;font-size:.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(etq)}</span>
+      <input class="co-inp" data-tipo="${esc(tipo)}" data-modelo="${esc(modelo)}" type="number" placeholder="sin cargar" value="${COSTOS[tipo+'|'+modelo]||''}" style="${inp}"/>
+    </div>`;
+  const grupo=(tipo,titulo)=>{
+    const filas=PRECIOS.filter(x=>x.tipo===tipo&&x.activo!==false);
+    return`<div class="inicio-stitle" style="margin:14px 0 8px">${titulo}</div>`
+      +(filas.length?filas.map(x=>fila(tipo,x.modelo,x.modelo)).join(''):'<div style="font-size:.76rem;color:var(--text3)">Sin modelos cargados.</div>');
+  };
+  const cargados=Object.values(COSTOS).filter(c=>c>0).length;
+  el.innerHTML=`<p class="mmhint" style="margin-top:0">Lo que te cuesta fabricar cada modelo, en pesos. Con esto se calcula la ganancia de cada venta. Solo lo ven los administradores. Los que dejés vacíos no cuentan en la ganancia.</p>
+    <p class="mmhint">Ya cargaste <b>${cargados}</b> modelo${cargados===1?'':'s'}.</p>
+    ${grupo('aereo','Silos Base Aérea')}
+    ${grupo('comedero','Comederos / Autoconsumo')}
+    <div class="inicio-stitle" style="margin:14px 0 8px">Extras</div>
+    ${fila('extra','base_fibra','Base de fibra (costo de más)')}
+    <button class="bg" onclick="guardarCostos()" style="width:100%;padding:12px;font-weight:800;margin-top:14px">Guardar costos</button>`;
+}
+async function guardarCostos(){
+  const filas=[...document.querySelectorAll('#cfg-costos-lista .co-inp')].map(e=>({
+    empresa_id:miEmpresa,tipo:e.dataset.tipo,modelo:e.dataset.modelo,costo:parseFloat(e.value),actualizado:new Date().toISOString()}));
+  const aGuardar=filas.filter(f=>isFinite(f.costo)&&f.costo>0);
+  const aBorrar=filas.filter(f=>!(isFinite(f.costo)&&f.costo>0)&&COSTOS[f.tipo+'|'+f.modelo]>0);
+  try{
+    if(aGuardar.length){const r=await sb.from('costos_modelo').upsert(aGuardar,{onConflict:'empresa_id,tipo,modelo'});if(r.error)throw r.error;}
+    for(const f of aBorrar){const r=await sb.from('costos_modelo').delete().eq('empresa_id',miEmpresa).eq('tipo',f.tipo).eq('modelo',f.modelo);if(r.error)throw r.error;}
+  }catch(e){
+    const m=String(e&&e.message||e);
+    toast(/costos_modelo/i.test(m)&&/not find|does not exist/i.test(m)?'Falta correr sql/remeco_costos_modelo.sql en Supabase para guardar los costos':'No se pudo guardar: '+m,9000);return;
+  }
+  registrar('costos','Actualizó los costos de fabricación',aGuardar.length+' modelo'+(aGuardar.length===1?'':'s')+' con costo cargado',null);
+  await cargarCostos();renderStats();
+  toast('✓ Costos guardados',4000);
+  cargarListaCostos();
 }
 
 // ── MI EQUIPO E INVITACIONES ─────────────────────────────────
@@ -2474,7 +2527,12 @@ function renderProdItems(){
 }
 function prodToggleOpen(i){prodItems[i].open=!prodItems[i].open;renderProdItems();}
 function prodSetTipo(i,v){const it=prodItems[i];it.prod=v;it.modelo='';it.cono='35';it.fibra=false;it.libre='';renderProdItems();}
-function prodSetModelo(i,v){prodItems[i].modelo=v;renderProdItems();}
+function prodSetModelo(i,v){
+  const it=prodItems[i];it.modelo=v;
+  // Si es administrador y el costo de ese modelo esta cargado, se completa solo
+  if(miRol==='admin'&&!parseFloat(it.costoP)){const c=costoModelo(it.prod,itemModeloStr(it));if(c)it.costoP=String(Math.round(c));}
+  renderProdItems();
+}
 function prodSetLibre(i,v){prodItems[i].libre=v;updateTotales();}
 function prodSetCono(i,v){prodItems[i].cono=v;renderProdItems();}
 function prodToggleFibra(i){prodItems[i].fibra=!prodItems[i].fibra;renderProdItems();}
@@ -2539,6 +2597,7 @@ async function cargarDatos(){
     }catch(e){}
   }
   await cargarPrecios();
+  await cargarCostos();
   aplicarRol();
   calcRender();
   // El dueno ve todas las ventas de su empresa, incluidas las de sus
@@ -2549,6 +2608,7 @@ async function cargarDatos(){
   const{data:v,error:ve}=await (verTodaLaEmpresa?q.eq('empresa_id',miEmpresa):q.eq('user_id',authedUser)).order('created_at',{ascending:false});
   if(ve){toast('⚠️ Error Supabase: '+ve.message);console.error(ve);}
   else{ventas=v||[];renderVentas();renderStats();renderPendientes();renderAvisos();renderClientes();}
+  try{const r=await sb.from('vendedores').select('cargo').eq('user_id',authedUser).maybeSingle();if(r&&r.data)MI_CARGO=r.data.cargo||'';}catch(e){}
   try{const r=await sb.from('vendedores').select('user_id,comision_pct');if(!r.error){comisionPorUsuario={};(r.data||[]).forEach(x=>{comisionPorUsuario[x.user_id]=x.comision_pct;});renderStats();}}catch(e){}
   const{data:vj,error:vje}=await sb.from('viajes').select('*').eq('user_id',authedUser).order('fecha');
   if(vje){toast('⚠️ Error Supabase (viajes): '+vje.message);console.error(vje);}
@@ -2579,6 +2639,31 @@ function buscarViaje(id){return viajesData.find(v=>v.id===id)||fletesPublicos.fi
 
 // ── INICIO ───────────────────────────────────────────────────
 // El vendedor no ve facturacion ni rentabilidad: ve sus ventas y su comision.
+// Que ventas cuentan en Inicio: las mias o las de toda la fabrica. El dueño
+// arranca viendo todo; los demas administradores, solo lo suyo. Cada uno
+// puede cambiarlo con el selector de Inicio y queda guardado en su celular.
+let MI_CARGO='';
+function alcanceInicio(){
+  let g=null;try{g=localStorage.getItem('remeco_alcance');}catch(e){}
+  if(g==='todas'||g==='mias')return g;
+  return /due[ñn]o/i.test(MI_CARGO||'')?'todas':'mias';
+}
+function ventasInicio(){
+  if(soyVendedor())return ventas;
+  return alcanceInicio()==='mias'?ventas.filter(v=>v.user_id===authedUser):ventas;
+}
+function setAlcanceInicio(a){
+  try{localStorage.setItem('remeco_alcance',a);}catch(e){}
+  renderStats();
+}
+function pintarAlcanceInicio(){
+  const el=document.getElementById('ic-alcance');if(!el)return;
+  if(soyVendedor()){el.style.display='none';return;}
+  const a=alcanceInicio();
+  el.style.display='flex';
+  const b=(k,t)=>`<button type="button" class="opt-btn${a===k?' on':''}" onclick="setAlcanceInicio('${k}')">${t}</button>`;
+  el.innerHTML=b('mias','Mis ventas')+b('todas','Toda la fábrica');
+}
 function renderStatsVendedor(ahora){
   document.getElementById('ic-mes').textContent=ahora.toLocaleDateString('es-AR',{month:'long'});
   const delMes=v=>{const d=new Date(v.created_at);return d.getMonth()===ahora.getMonth()&&d.getFullYear()===ahora.getFullYear();};
@@ -2609,21 +2694,23 @@ function renderStatsVendedor(ahora){
 function renderStats(){
   const ahora=new Date();
   if(soyVendedor())return renderStatsVendedor(ahora);
+  pintarAlcanceInicio();
+  const VT=ventasInicio();
   document.getElementById('ic-mes').textContent=ahora.toLocaleDateString('es-AR',{month:'long'});
-  const eM=ventas.filter(v=>{const d=new Date(v.created_at);return d.getMonth()===ahora.getMonth()&&d.getFullYear()===ahora.getFullYear();});
+  const eM=VT.filter(v=>{const d=new Date(v.created_at);return d.getMonth()===ahora.getMonth()&&d.getFullYear()===ahora.getFullYear();});
   const fact=eM.reduce((s,v)=>s+(parseFloat(v.precio)||0),0);
-  const ganM=eM.reduce((s,v)=>s+(parseFloat(v.precio)||0)-(parseFloat(v.costo_producto)||0)-(parseFloat(v.costo_flete)||0),0);
-  const margen=fact>0?Math.round(ganM/fact*100):0;
+  const gd=gananciaDe(eM);
   document.getElementById('ic-fact').textContent='$'+fNum(fact);
-  document.getElementById('ic-rent').textContent='$'+fNum(ganM);
-  document.getElementById('ic-rent-sub').textContent=margen+'% de margen';
+  document.getElementById('ic-rent').textContent='$'+fNum(gd.gan);
+  document.getElementById('ic-rent-sub').textContent=(gd.factConocida>0?gd.margen+'% de margen':'')+(gd.sinCosto?(gd.factConocida>0?' · ':'')+gd.sinCosto+' venta'+(gd.sinCosto>1?'s':'')+' sin costo cargado':'');
   const mesAnt=ahora.getMonth()===0?11:ahora.getMonth()-1, anioAnt=ahora.getMonth()===0?ahora.getFullYear()-1:ahora.getFullYear();
-  const factA=ventas.filter(v=>{const d=new Date(v.created_at);return d.getMonth()===mesAnt&&d.getFullYear()===anioAnt;}).reduce((s,v)=>s+(parseFloat(v.precio)||0),0);
+  const factA=VT.filter(v=>{const d=new Date(v.created_at);return d.getMonth()===mesAnt&&d.getFullYear()===anioAnt;}).reduce((s,v)=>s+(parseFloat(v.precio)||0),0);
   const subEl=document.getElementById('ic-fact-sub');
-  if(factA>0){const dif=Math.round((fact-factA)/factA*100);subEl.textContent=(dif>=0?'↑ ':'↓ ')+Math.abs(dif)+'% vs mes anterior';subEl.style.color=dif>=0?'var(--green)':'var(--red)';}
-  else subEl.textContent='';
-  const pend=ventas.filter(v=>v.estado!=='Entregado').length;
-  const ent=ventas.filter(v=>v.estado==='Entregado'&&new Date(v.created_at).getMonth()===ahora.getMonth()).length;
+  const nTxt=eM.length+' venta'+(eM.length===1?'':'s');
+  if(factA>0){const dif=Math.round((fact-factA)/factA*100);subEl.textContent=nTxt+' · '+(dif>=0?'↑ ':'↓ ')+Math.abs(dif)+'% vs mes anterior';subEl.style.color=dif>=0?'var(--green)':'var(--red)';}
+  else{subEl.textContent=nTxt;subEl.style.color='var(--text3)';}
+  const pend=VT.filter(v=>v.estado!=='Entregado').length;
+  const ent=VT.filter(v=>v.estado==='Entregado'&&new Date(v.created_at).getMonth()===ahora.getMonth()).length;
   document.getElementById('ic-pend').textContent=pend;
   document.getElementById('ic-pend-sub').textContent=ent?ent+' entregado'+(ent>1?'s':'')+' este mes':'';
   const kmProg=viajesData.reduce((s,v)=>s+(parseFloat(v.km_real)||0),0);
@@ -3039,6 +3126,45 @@ function provinciaDe(loc){
   return mejor||'Sin provincia';
 }
 function ventaFecha(v){return new Date(v.created_at||v.fecha_entrega||Date.now());}
+// ── COSTO DE FABRICAR (solo administradores) ─────────────────
+let COSTOS={}; // 'tipo|modelo' -> costo en pesos
+async function cargarCostos(){
+  COSTOS={};
+  if(miRol!=='admin'||!miEmpresa)return;
+  try{
+    const r=await sb.from('costos_modelo').select('*').eq('empresa_id',miEmpresa);
+    if(!r.error)(r.data||[]).forEach(x=>{COSTOS[x.tipo+'|'+x.modelo]=parseFloat(x.costo)||0;});
+  }catch(e){}
+}
+function costoModelo(producto,modelo){
+  const row=filaPrecio(producto,modelo);if(!row)return null;
+  const c=COSTOS[row.tipo+'|'+row.modelo];
+  return c>0?c:null;
+}
+// Costo de una venta: el que se cargo a mano o, si falta, el de la tabla de costos
+function costoVenta(v){
+  const real=parseFloat(v.costo_producto)||0;
+  if(real>0)return real;
+  const ps=productosDe(v);if(!ps.length)return null;
+  let t=0;
+  for(const a of ps){
+    let c=costoModelo(a.producto,a.modelo);if(c==null)return null;
+    if(/fibra/i.test(String(a.modelo||''))){const f=COSTOS['extra|base_fibra'];if(f>0)c+=f;}
+    t+=c*(a.cantidad||1);
+  }
+  return t;
+}
+// Ganancia de un grupo de ventas: solo cuentan las que tienen costo conocido
+function gananciaDe(lista){
+  let fact=0,gan=0,factConocida=0,sinCosto=0;
+  lista.forEach(v=>{
+    const p=parseFloat(v.precio)||0;fact+=p;
+    const c=costoVenta(v);
+    if(c==null){sinCosto++;return;}
+    factConocida+=p;gan+=p-c-(parseFloat(v.costo_flete)||0);
+  });
+  return{fact,gan,factConocida,sinCosto,margen:factConocida>0?Math.round(gan/factConocida*100):0};
+}
 function ventaGan(v){return (parseFloat(v.precio)||0)-(parseFloat(v.costo_producto)||0)-(parseFloat(v.costo_flete)||0);}
 // Interpreta el período pedido: "enero", "enero 2025", "este mes", "el año pasado"...
 function asPeriodo(q){
@@ -5288,13 +5414,14 @@ function mesesDeVentas(n){
       largo:d.toLocaleDateString('es-AR',{month:'long',year:'numeric'}),
       fact:0,gan:0,cant:0,com:0});
   }
-  ventas.forEach(v=>{
+  ventasInicio().forEach(v=>{
     const d=new Date(v.created_at);
     const f=out.find(x=>x.anio===d.getFullYear()&&x.mes===d.getMonth());
     if(!f)return;
     const pr=parseFloat(v.precio)||0;
     f.fact+=pr;f.cant++;
-    f.gan+=pr-(parseFloat(v.costo_producto)||0)-(parseFloat(v.costo_flete)||0);
+    const cp=soyVendedor()?(parseFloat(v.costo_producto)||0):costoVenta(v);
+    if(cp!=null)f.gan+=pr-cp-(parseFloat(v.costo_flete)||0);
     if(v.estado==='Entregado')f.com+=comisionDe(v);
   });
   return out;
