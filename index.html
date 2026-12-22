@@ -1105,7 +1105,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v175';
+const VERSION='v176';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -2544,6 +2544,7 @@ function prodSetTipo(i,v){const it=prodItems[i];it.prod=v;it.modelo='';it.cono='
 // lo fabrica Remeco. Si se fabrica en otra empresa, el costo se escribe a mano.
 function autoCostoItem(it){
   if(miRol!=='admin')return;
+  if(it.costoManual)return; // lo escribio a mano: no se pisa
   const fs=document.getElementById('f-fabricante');
   const propia=!fs||!fs.value||fs.value===FAB_PROPIA||fs.value==='__nueva__';
   if(propia){
@@ -2566,7 +2567,11 @@ function prodSetLibre(i,v){prodItems[i].libre=v;updateTotales();}
 function prodSetCono(i,v){prodItems[i].cono=v;renderProdItems();}
 function prodToggleFibra(i){prodItems[i].fibra=!prodItems[i].fibra;autoCostoItem(prodItems[i]);renderProdItems();}
 function prodSetCant(i,v){prodItems[i].cantidad=Math.max(1,parseInt(v)||1);updateTotales();}
-function prodSetNum(i,f,v){prodItems[i][f]=v;updateTotales();}
+function prodSetNum(i,f,v){
+  prodItems[i][f]=v;
+  if(f==='costoP')prodItems[i].costoManual=(String(v).trim()!==''&&String(v)!==String(prodItems[i].costoAuto||''));
+  updateTotales();
+}
 function prodQuitar(i){prodItems.splice(i,1);if(prodItems.length&&!prodItems.some(x=>x.open))prodItems[0].open=true;renderProdItems();}
 function prodAgregar(){prodItems.forEach(it=>it.open=false);prodItems.push({prod:'Silo Aéreo',modelo:'',cono:'35',fibra:false,libre:'',cantidad:1,precio:'',costoP:'',costoF:'',open:true});renderProdItems();}
 function updateTotales(){
@@ -2596,6 +2601,7 @@ function cargarProdItems(v){
     it.precio=(a.precio!=null&&a.precio!=='')?a.precio:(idx===0?(v.precio||''):'');
     it.costoP=(a.costo_producto!=null&&a.costo_producto!=='')?a.costo_producto:(idx===0?(v.costo_producto||''):'');
     it.costoF=(a.costo_flete!=null&&a.costo_flete!=='')?a.costo_flete:(idx===0?(v.costo_flete||''):'');
+    it.costoManual=!!v.costo_fijo&&esPropia(v)&&(parseFloat(it.costoP)||0)>0;
     it.open=false;
     return it;
   });
@@ -2705,7 +2711,7 @@ function abrirDetalleRentabilidad(){
   const filas=eM.map(v=>{
     const p=parseFloat(v.precio)||0,fl=parseFloat(v.costo_flete)||0;
     const cReal=parseFloat(v.costo_producto)||0,c=costoVenta(v);
-    const origen=c==null?'sin costo':(esPropia(v)?'de la tabla de costos':'cargado en la venta');
+    const origen=c==null?'sin costo':(esPropia(v)&&!v.costo_fijo?'de la tabla de costos':'fijado a mano en la venta');
     const g=c==null?null:p-c-fl;
     tp+=p;if(c!=null){tc+=c;tf+=fl;tg+=g;}
     return`<tr style="${c==null?'opacity:.55':''}"><td>${esc(v.cliente)||'—'}<div style="font-size:.6rem;color:var(--text3)">${productosTexto(v)}</div></td>
@@ -3225,7 +3231,12 @@ function costoDeTabla(v){
 // (el numero escrito a mano en la venta no cuenta, porque se prestaba a
 // errores). Lo que se fabrica en otra empresa usa el costo cargado a mano.
 function costoVenta(v){
-  if(esPropia(v))return costoDeTabla(v);
+  if(esPropia(v)){
+    // Si se fijo un costo a mano en la venta, vale ese; si no, el de la tabla
+    const fijo=parseFloat(v.costo_producto)||0;
+    if(v.costo_fijo&&fijo>0)return fijo;
+    return costoDeTabla(v);
+  }
   const real=parseFloat(v.costo_producto)||0;
   return real>0?real:null;
 }
@@ -4308,6 +4319,9 @@ async function guardarVenta(){
     km:ventaKm,
     user_id:authedUser
   };
+  const fijoAhora=prodItems.some(it=>it.costoManual);
+  if(fijoAhora)data.costo_fijo=true;
+  else if(editId){const pv=ventas.find(x=>String(x.id)===String(editId));if(pv&&pv.costo_fijo)data.costo_fijo=false;}
   const fabSel=document.getElementById('f-fabricante');
   const fabVal=fabSel&&fabSel.value&&fabSel.value!=='__nueva__'?fabSel.value:FAB_PROPIA;
   if(fabVal!==FAB_PROPIA)data.fabricante=fabVal;
