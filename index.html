@@ -1105,7 +1105,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v172';
+const VERSION='v173';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -2545,12 +2545,16 @@ function autoCostoItem(it){
   if(miRol!=='admin')return;
   const fs=document.getElementById('f-fabricante');
   const propia=!fs||!fs.value||fs.value===FAB_PROPIA||fs.value==='__nueva__';
-  const manual=parseFloat(it.costoP)&&String(it.costoP)!==String(it.costoAuto||'');
-  if(manual)return; // lo escribio el, no se pisa
-  let c=propia?costoModelo(it.prod,itemModeloStr(it)):null;
-  if(c&&it.fibra){const f=COSTOS['extra|base_fibra'];if(f>0&&esAutoconsumo(it.prod,it.modelo))c+=f;}
-  it.costoAuto=c?String(Math.round(c)):'';
-  it.costoP=it.costoAuto;
+  if(propia){
+    // Lo que fabrica Remeco: el costo sale siempre de la tabla
+    let c=costoModelo(it.prod,itemModeloStr(it));
+    if(c&&it.fibra){const f=COSTOS['extra|base_fibra'];if(f>0&&esAutoconsumo(it.prod,it.modelo))c+=f;}
+    if(c){it.costoAuto=String(Math.round(c));it.costoP=it.costoAuto;}
+    return;
+  }
+  // Fabricado afuera: el costo se escribe a mano; se limpia el automatico que hubiera
+  if(it.costoAuto&&String(it.costoP)===String(it.costoAuto))it.costoP='';
+  it.costoAuto='';
 }
 function prodSetModelo(i,v){
   const it=prodItems[i];it.modelo=v;
@@ -2700,7 +2704,7 @@ function abrirDetalleRentabilidad(){
   const filas=eM.map(v=>{
     const p=parseFloat(v.precio)||0,fl=parseFloat(v.costo_flete)||0;
     const cReal=parseFloat(v.costo_producto)||0,c=costoVenta(v);
-    const origen=cReal>0?'cargado en la venta':(c!=null?'de la tabla de costos':'sin costo');
+    const origen=c==null?'sin costo':(esPropia(v)?'de la tabla de costos':'cargado en la venta');
     const g=c==null?null:p-c-fl;
     tp+=p;if(c!=null){tc+=c;tf+=fl;tg+=g;}
     return`<tr style="${c==null?'opacity:.55':''}"><td>${esc(v.cliente)||'—'}<div style="font-size:.6rem;color:var(--text3)">${productosTexto(v)}</div></td>
@@ -3200,10 +3204,8 @@ function costoModelo(producto,modelo){
   const c=COSTOS[row.tipo+'|'+row.modelo];
   return c>0?c:null;
 }
-// Costo de una venta: el que se cargo a mano o, si falta, el de la tabla de costos
-function costoVenta(v){
-  const real=parseFloat(v.costo_producto)||0;
-  if(real>0)return real;
+// Costo de la tabla para una venta (suma de sus productos), o null si falta alguno
+function costoDeTabla(v){
   const ps=productosDe(v);if(!ps.length)return null;
   let t=0;
   for(const a of ps){
@@ -3212,6 +3214,14 @@ function costoVenta(v){
     t+=c*(a.cantidad||1);
   }
   return t;
+}
+// Costo de una venta. Lo que fabrica Remeco usa SIEMPRE la tabla de costos
+// (el numero escrito a mano en la venta no cuenta, porque se prestaba a
+// errores). Lo que se fabrica en otra empresa usa el costo cargado a mano.
+function costoVenta(v){
+  if(esPropia(v))return costoDeTabla(v);
+  const real=parseFloat(v.costo_producto)||0;
+  return real>0?real:null;
 }
 // Ganancia de un grupo de ventas: solo cuentan las que tienen costo conocido
 function gananciaDe(lista){
@@ -4491,6 +4501,7 @@ function abrirEditar(id,ro){
   cargarProdItems(v);
   document.getElementById('f-estado').value=v.estado||'Confirmado';
   poblarFabricantes(null,v.fabricante||FAB_PROPIA);
+  if(!ro)prodItems.forEach(autoCostoItem);
   document.getElementById('f-fecha-entrega').value=v.fecha_entrega||'';document.getElementById('f-localidad').value=v.localidad||'';
   document.getElementById('f-notas').value=v.notas||'';
   setModalRO(ro);
