@@ -589,7 +589,8 @@ button{border:none;cursor:pointer;border-radius:7px;font-size:.78rem;font-weight
       <div class="ic-big" onclick="abrirGrafico()" style="cursor:pointer" title="Ver el mes a mes">
         <div class="ic-label" id="ic-lbl-fact">Facturado · <span id="ic-mes"></span></div><div class="ic-val" id="ic-fact">$0</div><div class="ic-sub" id="ic-fact-sub"></div>
         <div style="font-size:.58rem;color:var(--gold);margin-top:6px;letter-spacing:.5px;display:flex;align-items:center;gap:4px"><span data-ico="grafico" class="ico-slot" style="width:13px;height:13px"></span>VER MES A MES →</div></div>
-      <div class="ic-big"><div class="ic-label" id="ic-lbl-rent">Rentabilidad</div><div class="ic-val" style="color:var(--green)" id="ic-rent">$0</div><div class="ic-sub" id="ic-rent-sub" style="color:var(--text3)"></div></div>
+      <div class="ic-big" id="ic-rent-card" onclick="abrirDetalleRentabilidad()" style="cursor:pointer" title="Ver cómo se calcula"><div class="ic-label" id="ic-lbl-rent">Rentabilidad</div><div class="ic-val" style="color:var(--green)" id="ic-rent">$0</div><div class="ic-sub" id="ic-rent-sub" style="color:var(--text3)"></div>
+        <div id="ic-rent-det" style="font-size:.58rem;color:var(--gold);margin-top:6px;letter-spacing:.5px;display:none">VER EL DETALLE →</div></div>
     </div>
     <div class="ini-cards-sm">
       <div class="ic-sm"><div class="ic-label">Pedidos pendientes</div><div class="ic-num" id="ic-pend">0</div><div class="ic-sub2" id="ic-pend-sub"></div></div>
@@ -1104,7 +1105,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v170';
+const VERSION='v171';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -2675,6 +2676,33 @@ function pintarAlcanceInicio(){
   const b=(k,t)=>`<button type="button" class="opt-btn${a===k?' on':''}" onclick="setAlcanceInicio('${k}')">${t}</button>`;
   el.innerHTML=b('mias','Mis ventas')+b('todas','Toda la fábrica');
 }
+// Como sale la rentabilidad del mes, venta por venta. Sirve para revisar los
+// numeros: de donde sale cada costo y cuanto deja cada una.
+function abrirDetalleRentabilidad(){
+  if(soyVendedor())return;
+  const ahora=new Date();
+  const eM=ventasInicio().filter(v=>{const d=new Date(v.created_at);return d.getMonth()===ahora.getMonth()&&d.getFullYear()===ahora.getFullYear();});
+  let tp=0,tc=0,tf=0,tg=0;
+  const filas=eM.map(v=>{
+    const p=parseFloat(v.precio)||0,fl=parseFloat(v.costo_flete)||0;
+    const cReal=parseFloat(v.costo_producto)||0,c=costoVenta(v);
+    const origen=cReal>0?'cargado en la venta':(c!=null?'de la tabla de costos':'sin costo');
+    const g=c==null?null:p-c-fl;
+    tp+=p;if(c!=null){tc+=c;tf+=fl;tg+=g;}
+    return`<tr style="${c==null?'opacity:.55':''}"><td>${esc(v.cliente)||'—'}<div style="font-size:.6rem;color:var(--text3)">${productosTexto(v)}</div></td>
+      <td style="text-align:right">${fPesos(p)}</td><td style="text-align:right">${c==null?'—':fPesos(c)}<div style="font-size:.58rem;color:var(--text3)">${origen}</div></td>
+      <td style="text-align:right">${fPesos(fl)}</td><td style="text-align:right;color:${g==null?'var(--text3)':(g<0?'var(--red)':'var(--green)')};font-weight:700">${g==null?'—':fPesos(g)}</td></tr>`;
+  }).join('');
+  let box=document.getElementById('rentDetalle');
+  if(!box){box=document.createElement('div');box.id='rentDetalle';box.style.cssText='position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center';document.body.appendChild(box);}
+  box.innerHTML=`<div style="background:var(--bg2);border:1px solid var(--border);border-radius:14px 14px 0 0;width:100%;max-width:720px;max-height:88vh;overflow:auto;padding:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><div class="inicio-stitle" style="margin:0">Cómo sale la rentabilidad · ${ahora.toLocaleDateString('es-AR',{month:'long'})}</div><button class="vbtn" onclick="document.getElementById('rentDetalle').remove()">✕</button></div>
+    <p class="mmhint" style="margin:0 0 10px">Ganancia de cada venta = precio − costo de fabricar − costo del flete. Las que no tienen costo no entran en el total.</p>
+    <table style="width:100%;font-size:.74rem;border-collapse:collapse"><thead><tr style="color:var(--text3);text-align:right"><th style="text-align:left">Venta</th><th>Precio</th><th>Costo</th><th>Flete</th><th>Ganancia</th></tr></thead><tbody>${filas||'<tr><td colspan="5" style="padding:14px;color:var(--text3)">No hay ventas este mes.</td></tr>'}</tbody>
+    <tfoot><tr style="font-weight:800;border-top:1px solid var(--border)"><td>Total con costo</td><td></td><td style="text-align:right">${fPesos(tc)}</td><td style="text-align:right">${fPesos(tf)}</td><td style="text-align:right;color:var(--green)">${fPesos(tg)}</td></tr></tfoot></table>
+  </div>`;
+  box.onclick=e=>{if(e.target===box)box.remove();};
+}
 function renderStatsVendedor(ahora){
   document.getElementById('ic-mes').textContent=ahora.toLocaleDateString('es-AR',{month:'long'});
   const delMes=v=>{const d=new Date(v.created_at);return d.getMonth()===ahora.getMonth()&&d.getFullYear()===ahora.getFullYear();};
@@ -2707,6 +2735,7 @@ function renderStats(){
   if(soyVendedor())return renderStatsVendedor(ahora);
   pintarAlcanceInicio();
   const VT=ventasInicio();
+  const rd=document.getElementById('ic-rent-det');if(rd)rd.style.display='block';
   document.getElementById('ic-mes').textContent=ahora.toLocaleDateString('es-AR',{month:'long'});
   const eM=VT.filter(v=>{const d=new Date(v.created_at);return d.getMonth()===ahora.getMonth()&&d.getFullYear()===ahora.getFullYear();});
   const fact=eM.reduce((s,v)=>s+(parseFloat(v.precio)||0),0);
