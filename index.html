@@ -1104,7 +1104,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v169';
+const VERSION='v170';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -1917,7 +1917,18 @@ async function cargarListaCostos(){
       +(filas.length?filas.map(x=>fila(tipo,x.modelo,x.modelo)).join(''):'<div style="font-size:.76rem;color:var(--text3)">Sin modelos cargados.</div>');
   };
   const cargados=Object.values(COSTOS).filter(c=>c>0).length;
-  el.innerHTML=`<p class="mmhint" style="margin-top:0">Lo que te cuesta fabricar cada modelo, en pesos. Con esto se calcula la ganancia de cada venta. Solo lo ven los administradores. Los que dejés vacíos no cuentan en la ganancia.</p>
+  // Modelos vendidos que todavia no tienen costo: es lo que hay que cargar primero
+  const faltan={};
+  ventas.forEach(v=>{if(parseFloat(v.costo_producto)>0)return;productosDe(v).forEach(a=>{
+    if(costoModelo(a.producto,a.modelo)!=null)return;
+    const row=filaPrecio(a.producto,a.modelo);
+    const k=row?row.modelo:String(a.modelo||'—').split(' · ')[0];
+    const n=(row&&row.tipo==='comedero'||esAutoconsumo(a.producto,a.modelo)?'Autoconsumo ':'Silo ')+k;
+    faltan[n]=(faltan[n]||0)+(a.cantidad||1);
+  });});
+  const faltanTxt=Object.entries(faltan).sort((a,b)=>b[1]-a[1]);
+  const bloqueFaltan=faltanTxt.length?`<div style="background:#3a2a0e;border:1px solid #8a6a1e;border-radius:9px;padding:9px 11px;margin:10px 0;font-size:.76rem;color:var(--text2)"><b style="color:var(--yellow)">Falta el costo de lo que ya vendiste:</b><br>${faltanTxt.map(([n,c])=>esc(n)+' ('+c+')').join(' · ')}</div>`:'';
+  el.innerHTML=`${bloqueFaltan}<p class="mmhint" style="margin-top:0">Lo que te cuesta fabricar cada modelo, en pesos. Con esto se calcula la ganancia de cada venta. Solo lo ven los administradores. Los que dejés vacíos no cuentan en la ganancia.</p>
     <p class="mmhint">Ya cargaste <b>${cargados}</b> modelo${cargados===1?'':'s'}.</p>
     ${grupo('aereo','Silos Base Aérea')}
     ${grupo('comedero','Comederos / Autoconsumo')}
@@ -2701,8 +2712,13 @@ function renderStats(){
   const fact=eM.reduce((s,v)=>s+(parseFloat(v.precio)||0),0);
   const gd=gananciaDe(eM);
   document.getElementById('ic-fact').textContent='$'+fNum(fact);
-  document.getElementById('ic-rent').textContent='$'+fNum(gd.gan);
-  document.getElementById('ic-rent-sub').textContent=(gd.factConocida>0?gd.margen+'% de margen':'')+(gd.sinCosto?(gd.factConocida>0?' · ':'')+gd.sinCosto+' venta'+(gd.sinCosto>1?'s':'')+' sin costo cargado':'');
+  if(gd.factConocida>0){
+    document.getElementById('ic-rent').textContent='$'+fNum(gd.gan);
+    document.getElementById('ic-rent-sub').textContent=gd.margen+'% de margen'+(gd.sinCosto?' · '+gd.sinCosto+' venta'+(gd.sinCosto>1?'s':'')+' sin costo cargado':'');
+  }else{
+    document.getElementById('ic-rent').textContent='—';
+    document.getElementById('ic-rent-sub').textContent=eM.length?'Falta cargar el costo de los modelos vendidos (Configuración)':'';
+  }
   const mesAnt=ahora.getMonth()===0?11:ahora.getMonth()-1, anioAnt=ahora.getMonth()===0?ahora.getFullYear()-1:ahora.getFullYear();
   const factA=VT.filter(v=>{const d=new Date(v.created_at);return d.getMonth()===mesAnt&&d.getFullYear()===anioAnt;}).reduce((s,v)=>s+(parseFloat(v.precio)||0),0);
   const subEl=document.getElementById('ic-fact-sub');
