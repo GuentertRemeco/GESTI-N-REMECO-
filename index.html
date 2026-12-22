@@ -1105,7 +1105,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v173';
+const VERSION='v175';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -1935,6 +1935,7 @@ async function cargarListaCostos(){
     ${grupo('comedero','Comederos / Autoconsumo')}
     <div class="inicio-stitle" style="margin:14px 0 8px">Extras</div>
     ${fila('extra','base_fibra','Base de fibra (costo de más)')}
+    ${fila('extra','cambio_base','Cambio de base (lo que te cuesta hacerlo)')}
     <button class="bg" onclick="guardarCostos()" style="width:100%;padding:12px;font-weight:800;margin-top:14px">Guardar costos</button>`;
 }
 async function guardarCostos(){
@@ -3209,6 +3210,11 @@ function costoDeTabla(v){
   const ps=productosDe(v);if(!ps.length)return null;
   let t=0;
   for(const a of ps){
+    // "Cambio de base": no es un silo nuevo; tiene su propio costo en la tabla.
+    if(/cambio de base/i.test(String(a.modelo||''))){
+      const f=COSTOS['extra|cambio_base'];if(!(f>0))return null;
+      t+=f*(a.cantidad||1);continue;
+    }
     let c=costoModelo(a.producto,a.modelo);if(c==null)return null;
     if(/fibra/i.test(String(a.modelo||''))){const f=COSTOS['extra|base_fibra'];if(f>0)c+=f;}
     t+=c*(a.cantidad||1);
