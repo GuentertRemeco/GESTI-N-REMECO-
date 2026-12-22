@@ -1105,7 +1105,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v171';
+const VERSION='v172';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -2539,15 +2539,27 @@ function renderProdItems(){
 }
 function prodToggleOpen(i){prodItems[i].open=!prodItems[i].open;renderProdItems();}
 function prodSetTipo(i,v){const it=prodItems[i];it.prod=v;it.modelo='';it.cono='35';it.fibra=false;it.libre='';renderProdItems();}
+// El costo de fabricar se completa solo (con la base de fibra si la lleva) cuando
+// lo fabrica Remeco. Si se fabrica en otra empresa, el costo se escribe a mano.
+function autoCostoItem(it){
+  if(miRol!=='admin')return;
+  const fs=document.getElementById('f-fabricante');
+  const propia=!fs||!fs.value||fs.value===FAB_PROPIA||fs.value==='__nueva__';
+  const manual=parseFloat(it.costoP)&&String(it.costoP)!==String(it.costoAuto||'');
+  if(manual)return; // lo escribio el, no se pisa
+  let c=propia?costoModelo(it.prod,itemModeloStr(it)):null;
+  if(c&&it.fibra){const f=COSTOS['extra|base_fibra'];if(f>0&&esAutoconsumo(it.prod,it.modelo))c+=f;}
+  it.costoAuto=c?String(Math.round(c)):'';
+  it.costoP=it.costoAuto;
+}
 function prodSetModelo(i,v){
   const it=prodItems[i];it.modelo=v;
-  // Si es administrador y el costo de ese modelo esta cargado, se completa solo
-  if(miRol==='admin'&&!parseFloat(it.costoP)){const c=costoModelo(it.prod,itemModeloStr(it));if(c)it.costoP=String(Math.round(c));}
+  autoCostoItem(it);
   renderProdItems();
 }
 function prodSetLibre(i,v){prodItems[i].libre=v;updateTotales();}
 function prodSetCono(i,v){prodItems[i].cono=v;renderProdItems();}
-function prodToggleFibra(i){prodItems[i].fibra=!prodItems[i].fibra;renderProdItems();}
+function prodToggleFibra(i){prodItems[i].fibra=!prodItems[i].fibra;autoCostoItem(prodItems[i]);renderProdItems();}
 function prodSetCant(i,v){prodItems[i].cantidad=Math.max(1,parseInt(v)||1);updateTotales();}
 function prodSetNum(i,f,v){prodItems[i][f]=v;updateTotales();}
 function prodQuitar(i){prodItems.splice(i,1);if(prodItems.length&&!prodItems.some(x=>x.open))prodItems[0].open=true;renderProdItems();}
@@ -2662,7 +2674,9 @@ function alcanceInicio(){
 }
 function ventasInicio(){
   if(soyVendedor())return ventas;
-  return alcanceInicio()==='mias'?ventas.filter(v=>v.user_id===authedUser):ventas;
+  // 'Toda la fabrica' cuenta solo lo que fabrica Remeco: lo que se manda a
+  // fabricar en otra empresa no entra en la facturacion ni la rentabilidad de la fabrica.
+  return alcanceInicio()==='mias'?ventas.filter(v=>v.user_id===authedUser):ventas.filter(esPropia);
 }
 function setAlcanceInicio(a){
   try{localStorage.setItem('remeco_alcance',a);}catch(e){}
@@ -4406,10 +4420,11 @@ function poblarFabricantes(sel,valor){
   el.dataset.prev=el.value;
 }
 function fabricanteCambio(el){
-  if(el.value!=='__nueva__'){el.dataset.prev=el.value;return;}
+  if(el.value!=='__nueva__'){el.dataset.prev=el.value;prodItems.forEach(autoCostoItem);renderProdItems();return;}
   const n=(prompt('Nombre de la empresa que fabrica este producto:')||'').trim();
   if(!n){el.value=el.dataset.prev||FAB_PROPIA;return;}
   poblarFabricantes(null,n);
+  prodItems.forEach(autoCostoItem);renderProdItems();
 }
 function selloFab(v,estilo){
   return esPropia(v)?'':`<span style="${estilo||'font-size:.64rem;color:#e8a33d;display:block;margin-top:2px'}">🏷 ${esc(v.fabricante)}</span>`;
