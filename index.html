@@ -1113,7 +1113,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v181';
+const VERSION='v182';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -2594,7 +2594,7 @@ function renderProdItems(){
       <div class="prod-grid">
         <div><label class="pl">Cantidad</label><input type="number" min="1" value="${it.cantidad||1}" oninput="prodSetCant(${idx},this.value)"/></div>
         <div><label class="pl">Precio venta c/u</label><input type="number" placeholder="0" value="${it.precio??''}" oninput="prodSetNum(${idx},'precio',this.value)"/></div>
-        ${soyVendedor()?'':`<div><label class="pl">Costo producto c/u${fabPropiaForm()?' <span style="color:var(--text3);text-transform:none;letter-spacing:0">· automático</span>':''}</label><input type="number" ${fabPropiaForm()?'readonly tabindex="-1" style="opacity:.75" placeholder="Falta en la tabla de costos"':'placeholder="0"'} value="${it.costoP??''}" oninput="prodSetNum(${idx},'costoP',this.value)"/></div>
+        ${soyVendedor()?'':`<div><label class="pl">Costo producto c/u${costoAutomatico()?' <span style="color:var(--text3);text-transform:none;letter-spacing:0">· automático</span>':''}</label><input type="number" ${costoAutomatico()?'readonly tabindex="-1" style="opacity:.75" placeholder="Falta en la tabla de costos"':'placeholder="0"'} value="${it.costoP??''}" oninput="prodSetNum(${idx},'costoP',this.value)"/></div>
         <div><label class="pl">Costo flete c/u</label><input type="number" placeholder="0" value="${it.costoF??''}" oninput="prodSetNum(${idx},'costoF',this.value)"/></div>`}
       </div>
     </div>`;
@@ -2611,10 +2611,14 @@ function fabPropiaForm(){
   const fs=document.getElementById('f-fabricante');
   return !fs||!fs.value||fs.value===FAB_PROPIA||fs.value==='__nueva__';
 }
+// El costo es automatico solo si hay una tabla de costos cargada. Quien todavia
+// no la tiene (por ejemplo otra empresa) escribe el costo a mano.
+function costoAutomatico(){return fabPropiaForm()&&Object.keys(COSTOS).length>0;}
 function autoCostoItem(it){
   if(miRol!=='admin')return;
   const fs=document.getElementById('f-fabricante');
   const propia=!fs||!fs.value||fs.value===FAB_PROPIA||fs.value==='__nueva__';
+  if(propia&&!Object.keys(COSTOS).length)return; // sin tabla: se escribe a mano
   if(propia){
     // Lo que fabrica Remeco: el costo sale siempre de la tabla
     let c=costoModelo(it.prod,itemModeloStr(it));
@@ -2648,7 +2652,8 @@ function updateTotales(){
   document.getElementById('tot-precio').textContent='$'+fNum(tp);
   document.getElementById('tot-costo').textContent='$'+fNum(tc);
   document.getElementById('tot-flete').textContent='$'+fNum(tf);
-  document.getElementById('tot-gan').textContent='$'+fNum(tp-tc);
+  const sinCosto=prodItems.some(it=>!(parseFloat(it.costoP)>0));
+  document.getElementById('tot-gan').textContent=sinCosto?'— (falta el costo)':'$'+fNum(tp-tc);
 }
 function parseProdItem(prod,modeloFull){
   prod=prod||'Silo Aéreo';
@@ -3329,6 +3334,7 @@ function costoDeTabla(v){
 // errores). Lo que se fabrica en otra empresa usa el costo cargado a mano.
 function costoVenta(v){
   if(esPropia(v)){
+    if(!Object.keys(COSTOS).length){const r0=parseFloat(v.costo_producto)||0;return r0>0?r0:null;} // sin tabla de costos
     return costoDeTabla(v);
   }
   const real=parseFloat(v.costo_producto)||0;
