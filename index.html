@@ -1105,7 +1105,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v177';
+const VERSION='v178';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -2679,14 +2679,17 @@ function buscarViaje(id){return viajesData.find(v=>v.id===id)||fletesPublicos.fi
 // arranca viendo todo; los demas administradores, solo lo suyo. Cada uno
 // puede cambiarlo con el selector de Inicio y queda guardado en su celular.
 let MI_CARGO='';
-// La rentabilidad de la fabrica la ve solo el dueño. El administrador ve su
-// propia comision. Si todavia no se cargo el cargo de nadie, Gerardo (el
-// administrador principal) no la ve y los demas administradores si.
-function veRentabilidad(){
+// Todos los administradores ven la rentabilidad de la fabrica. En Inicio, en la
+// vista 'Mis ventas', el que no es el dueño ve su comision en lugar de la
+// rentabilidad de la fabrica. Si todavia no se cargo el cargo de nadie, Gerardo
+// (el administrador principal) no cuenta como dueño y los demas si.
+function veRentabilidad(){return !soyVendedor();}
+function esDueno(){
   if(soyVendedor())return false;
   if(MI_CARGO)return /due[ñn]o/i.test(MI_CARGO);
   return authedEmail!==MAIN_EMAIL;
 }
+function verMiComision(){return !soyVendedor()&&!esDueno()&&alcanceInicio()==='mias';}
 function alcanceInicio(){
   let g=null;try{g=localStorage.getItem('remeco_alcance');}catch(e){}
   if(g==='todas'||g==='mias')return g;
@@ -2713,7 +2716,7 @@ function pintarAlcanceInicio(){
 // Como sale la rentabilidad del mes, venta por venta. Sirve para revisar los
 // numeros: de donde sale cada costo y cuanto deja cada una.
 function abrirDetalleRentabilidad(){
-  if(!veRentabilidad())return;
+  if(soyVendedor()||verMiComision())return;
   const ahora=new Date();
   const eM=ventasInicio().filter(v=>{const d=new Date(v.created_at);return d.getMonth()===ahora.getMonth()&&d.getFullYear()===ahora.getFullYear();});
   let tp=0,tc=0,tf=0,tg=0;
@@ -2784,16 +2787,16 @@ function renderStats(){
   if(soyVendedor())return renderStatsVendedor(ahora);
   pintarAlcanceInicio();
   const VT=ventasInicio();
-  const rd=document.getElementById('ic-rent-det');if(rd)rd.style.display=veRentabilidad()?'block':'none';
-  const rcard=document.getElementById('ic-rent-card');if(rcard){rcard.style.cursor=veRentabilidad()?'pointer':'default';rcard.title=veRentabilidad()?'Ver cómo se calcula':'';}
-  if(veRentabilidad()){const l=document.getElementById('ic-lbl-rent');if(l)l.textContent='Rentabilidad';}
+  const rd=document.getElementById('ic-rent-det');if(rd)rd.style.display=verMiComision()?'none':'block';
+  const rcard=document.getElementById('ic-rent-card');if(rcard){rcard.style.cursor=verMiComision()?'default':'pointer';rcard.title=verMiComision()?'':'Ver cómo se calcula';}
+  if(!verMiComision()){const l=document.getElementById('ic-lbl-rent');if(l)l.textContent='Rentabilidad';}
   document.getElementById('ic-mes').textContent=ahora.toLocaleDateString('es-AR',{month:'long'});
   const eM=VT.filter(v=>{const d=new Date(v.created_at);return d.getMonth()===ahora.getMonth()&&d.getFullYear()===ahora.getFullYear();});
   const fact=eM.reduce((s,v)=>s+(parseFloat(v.precio)||0),0);
-  if(!veRentabilidad())pintarMiComision(ahora);
+  if(verMiComision())pintarMiComision(ahora);
   const gd=gananciaDe(eM);
   document.getElementById('ic-fact').textContent='$'+fNum(fact);
-  if(!veRentabilidad()){/* ya lo pinto pintarMiComision */}
+  if(verMiComision()){/* ya lo pinto pintarMiComision */}
   else if(gd.factConocida>0){
     document.getElementById('ic-rent').textContent='$'+fNum(gd.gan);
     document.getElementById('ic-rent-sub').textContent=gd.margen+'% de margen'+(gd.sinCosto?' · '+gd.sinCosto+' venta'+(gd.sinCosto>1?'s':'')+' sin costo cargado':'');
