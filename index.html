@@ -1105,7 +1105,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v176';
+const VERSION='v177';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -1709,7 +1709,7 @@ function abrirConfig(){
   document.getElementById('cfg-ajuste-comedero').value=cfgNum('ajuste_comedero',0)||'';
   renderCapacidades();renderTarifasManual();renderTarifasAncho();renderTarifasModelo();
   const rc=document.getElementById('cfg-ranking-card');
-  const esPrincipal=(miRol==='admin');
+  const esPrincipal=veRentabilidad();
   // El ranking lo ven todos los vendedores: si no lo ven, no hay con quién competir.
   if(rc)rc.style.display='block';
   // La ganancia sí queda solo para el dueño: deja ver los costos y el margen.
@@ -1882,6 +1882,7 @@ async function cargarListaPrecios(){
   el.innerHTML=`<div class="frow">${campo('dolar','Cotización del dólar',1485)}${campo('iva','IVA (%)',10.5,'0.1')}</div>
     <div class="frow">${campo('cono45','Cono 45° (% extra)',20,'0.1')}${campo('cono55','Cono 55° (% extra)',30,'0.1')}</div>
     <div class="frow">${campo('base_fibra','Base de fibra (USD)',1077)}${campo('comision','Comisión del vendedor (%)',0,'0.1')}</div>
+    <div class="frow">${campo('comision_fab','Comisión de fabricación (%)',0,'0.1')}</div>
     <p class="mmhint">Cuando se mueve el dólar, cambiás un solo número y se actualiza toda la lista.</p>
     ${grupo('aereo','Silos Base Aérea')}
     ${grupo('comedero','Comederos / Autoconsumo')}
@@ -1889,7 +1890,7 @@ async function cargarListaPrecios(){
 }
 async function guardarPrecios(){
   const cambios=[];
-  ['dolar','iva','cono45','cono55','base_fibra','comision'].forEach(k=>{
+  ['dolar','iva','cono45','cono55','base_fibra','comision','comision_fab'].forEach(k=>{
     const e=document.getElementById('cfgp-'+k);
     if(e&&e.value!=='')cambios.push({clave:k,valor:String(parseFloat(e.value))});
   });
@@ -2678,6 +2679,14 @@ function buscarViaje(id){return viajesData.find(v=>v.id===id)||fletesPublicos.fi
 // arranca viendo todo; los demas administradores, solo lo suyo. Cada uno
 // puede cambiarlo con el selector de Inicio y queda guardado en su celular.
 let MI_CARGO='';
+// La rentabilidad de la fabrica la ve solo el dueño. El administrador ve su
+// propia comision. Si todavia no se cargo el cargo de nadie, Gerardo (el
+// administrador principal) no la ve y los demas administradores si.
+function veRentabilidad(){
+  if(soyVendedor())return false;
+  if(MI_CARGO)return /due[ñn]o/i.test(MI_CARGO);
+  return authedEmail!==MAIN_EMAIL;
+}
 function alcanceInicio(){
   let g=null;try{g=localStorage.getItem('remeco_alcance');}catch(e){}
   if(g==='todas'||g==='mias')return g;
@@ -2704,7 +2713,7 @@ function pintarAlcanceInicio(){
 // Como sale la rentabilidad del mes, venta por venta. Sirve para revisar los
 // numeros: de donde sale cada costo y cuanto deja cada una.
 function abrirDetalleRentabilidad(){
-  if(soyVendedor())return;
+  if(!veRentabilidad())return;
   const ahora=new Date();
   const eM=ventasInicio().filter(v=>{const d=new Date(v.created_at);return d.getMonth()===ahora.getMonth()&&d.getFullYear()===ahora.getFullYear();});
   let tp=0,tc=0,tf=0,tg=0;
@@ -2727,6 +2736,21 @@ function abrirDetalleRentabilidad(){
     <tfoot><tr style="font-weight:800;border-top:1px solid var(--border)"><td>Total con costo</td><td></td><td style="text-align:right">${fPesos(tc)}</td><td style="text-align:right">${fPesos(tf)}</td><td style="text-align:right;color:var(--green)">${fPesos(tg)}</td></tr></tfoot></table>
   </div>`;
   box.onclick=e=>{if(e.target===box)box.remove();};
+}
+// Mi comision (administrador): lo que gano por lo que vendo yo y por lo que
+// se fabrica en la fabrica. Los porcentajes se definen en Configuracion.
+function pintarMiComision(ahora){
+  const delMes=v=>{const d=new Date(v.created_at);return d.getMonth()===ahora.getMonth()&&d.getFullYear()===ahora.getFullYear();};
+  const mias=ventas.filter(v=>v.user_id===authedUser&&delMes(v));
+  const pctV=pctDe({user_id:authedUser}),pctF=cfgNum('comision_fab',0);
+  const cobV=mias.filter(v=>v.estado==='Entregado').reduce((a,v)=>a+(parseFloat(v.precio)||0)*pctV/100,0);
+  const fabricadas=ventas.filter(v=>esPropia(v)&&delMes(v));
+  const cobF=fabricadas.filter(v=>v.estado==='Entregado').reduce((a,v)=>a+(parseFloat(v.precio)||0)*pctF/100,0);
+  document.getElementById('ic-lbl-rent').textContent='Mi comisión';
+  const val=document.getElementById('ic-rent'),sub=document.getElementById('ic-rent-sub');
+  if(!pctV&&!pctF){val.textContent='—';sub.textContent='Porcentaje por definir';return;}
+  val.textContent='$'+fNum(Math.round(cobV+cobF));
+  sub.textContent=[pctV?'ventas '+pctV+'%':'',pctF?'fabricación '+pctF+'%':''].filter(Boolean).join(' · ')+' · de lo entregado';
 }
 function renderStatsVendedor(ahora){
   document.getElementById('ic-mes').textContent=ahora.toLocaleDateString('es-AR',{month:'long'});
@@ -2760,13 +2784,17 @@ function renderStats(){
   if(soyVendedor())return renderStatsVendedor(ahora);
   pintarAlcanceInicio();
   const VT=ventasInicio();
-  const rd=document.getElementById('ic-rent-det');if(rd)rd.style.display='block';
+  const rd=document.getElementById('ic-rent-det');if(rd)rd.style.display=veRentabilidad()?'block':'none';
+  const rcard=document.getElementById('ic-rent-card');if(rcard){rcard.style.cursor=veRentabilidad()?'pointer':'default';rcard.title=veRentabilidad()?'Ver cómo se calcula':'';}
+  if(veRentabilidad()){const l=document.getElementById('ic-lbl-rent');if(l)l.textContent='Rentabilidad';}
   document.getElementById('ic-mes').textContent=ahora.toLocaleDateString('es-AR',{month:'long'});
   const eM=VT.filter(v=>{const d=new Date(v.created_at);return d.getMonth()===ahora.getMonth()&&d.getFullYear()===ahora.getFullYear();});
   const fact=eM.reduce((s,v)=>s+(parseFloat(v.precio)||0),0);
+  if(!veRentabilidad())pintarMiComision(ahora);
   const gd=gananciaDe(eM);
   document.getElementById('ic-fact').textContent='$'+fNum(fact);
-  if(gd.factConocida>0){
+  if(!veRentabilidad()){/* ya lo pinto pintarMiComision */}
+  else if(gd.factConocida>0){
     document.getElementById('ic-rent').textContent='$'+fNum(gd.gan);
     document.getElementById('ic-rent-sub').textContent=gd.margen+'% de margen'+(gd.sinCosto?' · '+gd.sinCosto+' venta'+(gd.sinCosto>1?'s':'')+' sin costo cargado':'');
   }else{
@@ -3273,7 +3301,7 @@ function asResumen(lista,label){
   if(!lista.length)return`<div>No tenés ventas registradas en <b>${esc(label)}</b>.</div>`;
   return`<div class="as-tit">${esc(label)}</div>
     <div class="as-dato"><span class="k">Facturación</span><span class="v">${fPesos(fact)}</span></div>
-    <div class="as-dato"><span class="k">Ganancia</span><span class="v" style="color:var(--green)">${fPesos(gan)} · ${marg}%</span></div>
+    ${veRentabilidad()?`<div class="as-dato"><span class="k">Ganancia</span><span class="v" style="color:var(--green)">${fPesos(gan)} · ${marg}%</span></div>`:''}
     <div class="as-dato"><span class="k">Ventas</span><span class="v">${lista.length}</span></div>
     <div class="as-dato"><span class="k">Ticket promedio</span><span class="v">${fPesos(fact/lista.length)}</span></div>
     <div class="as-dato"><span class="k">Costo de fletes</span><span class="v">${fPesos(flete)}</span></div>`;
@@ -3575,7 +3603,7 @@ function asCliente(nombre){
   return`<div class="as-tit">${esc(l[0].cliente||nombre)}</div>
     <div class="as-dato"><span class="k">Le vendiste</span><span class="v">${l.length} vez${l.length!==1?'es':''}</span></div>
     <div class="as-dato"><span class="k">Facturado</span><span class="v">${fPesos(fact)}</span></div>
-    <div class="as-dato"><span class="k">Ganancia</span><span class="v" style="color:var(--green)">${fPesos(gan)}</span></div>
+    ${veRentabilidad()?`<div class="as-dato"><span class="k">Ganancia</span><span class="v" style="color:var(--green)">${fPesos(gan)}</span></div>`:''}
     <div class="as-dato"><span class="k">Dónde está</span><span class="v">${esc(locCorta(ult.localidad))||'—'}</span></div>
     <div class="as-dato"><span class="k">Última compra</span><span class="v">${productosTexto(ult)}</span></div>
     ${pend.length?`<div class="as-dato"><span class="k">Sin entregar</span><span class="v" style="color:var(--yellow)">${pend.length}</span></div>`:''}
@@ -5492,6 +5520,7 @@ function cerrarGrafico(){document.getElementById('graficoScreen').style.display=
 function abrirGrafico(){
   grafMes=null;
   if(soyVendedor()&&grafMetrica!=='cant'&&grafMetrica!=='com')grafMetrica='cant';
+  if(!veRentabilidad()&&grafMetrica==='gan')grafMetrica='fact';
   document.getElementById('graficoScreen').style.display='flex';
   renderGrafico();
 }
@@ -5536,7 +5565,7 @@ function renderGrafico(){
   const hoy=new Date();
   const opciones=soyVendedor()
     ?[['cant','Mis ventas'],['com','Mi comisión']]
-    :[['fact','Facturado'],['gan','Ganancia'],['cant','Ventas']];
+    :[['fact','Facturado'],...(veRentabilidad()?[['gan','Ganancia']]:[]),['cant','Ventas']];
   el.innerHTML=`
     <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">
       ${opciones.map(([k,t])=>`<button class="opt-btn${grafMetrica===k?' on':''}" onclick="setGrafMetrica('${k}')">${t}</button>`).join('')}
@@ -5582,7 +5611,7 @@ function renderUnMes(m,fmt,fmtCorto){
   const vs=ventasDelMes(m);
   const cajas=soyVendedor()
     ?[['Mis ventas',String(m.cant)],['Mi comisión',fmtCorto(m.com)]]
-    :[['Facturado',fmtCorto(m.fact)],['Ganancia',fmtCorto(m.gan)],['Ventas',String(m.cant)]];
+    :[['Facturado',fmtCorto(m.fact)],...(veRentabilidad()?[['Ganancia',fmtCorto(m.gan)]]:[]),['Ventas',String(m.cant)]];
   return`<div style="display:flex;align-items:center;gap:8px;margin:16px 0 8px">
       <div class="inicio-stitle" style="margin:0;text-transform:capitalize">${esc(m.largo)}</div>
       <button class="bd" style="padding:4px 10px;font-size:.66rem;margin-left:auto" onclick="toggleGrafMes(${m.anio},${m.mes})">✕ Ver los 12 meses</button>
