@@ -1113,7 +1113,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v180';
+const VERSION='v181';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -2187,7 +2187,7 @@ async function cargarRanking(){
   Object.keys(nombreDe).forEach(uid=>{agg[uid]={fact:0,cant:0,gan:0};});
   if(authedUser&&!agg[authedUser])agg[authedUser]={fact:0,cant:0,gan:0};
   let enPer=0;
-  (vs||[]).forEach(v=>{if(!enPeriodo(v.created_at))return;enPer++;const k=v.user_id||'sin';if(!agg[k])agg[k]={fact:0,cant:0,gan:0};const pr=parseFloat(v.precio)||0;agg[k].fact+=pr;agg[k].cant++;agg[k].gan+=pr-(parseFloat(v.costo_producto)||0)-(parseFloat(v.costo_flete)||0);});
+  (vs||[]).forEach(v=>{if(!enPeriodo(v.created_at))return;enPer++;const k=v.user_id||'sin';if(!agg[k])agg[k]={fact:0,cant:0,gan:0};const pr=parseFloat(v.precio)||0;agg[k].fact+=pr;agg[k].cant++;agg[k].gan+=ventaGan(v);});
   const filas=Object.entries(agg).map(([uid,a])=>({uid,nombre:uid==='sin'?'Sin vendedor asignado':(nombreDe[uid]||(uid===authedUser?(getPerfil().nombre||'Vos'):'Vendedor '+String(uid).slice(0,6))),...a})).sort((a,b)=>b[rankMetrica]-a[rankMetrica]||b.cant-a.cant);
   if(!filas.length){el.innerHTML='<div style="color:var(--text3);font-size:.8rem;text-align:center;padding:16px">Todavía no hay vendedores cargados.<br>Se cargan en la tabla "vendedores" de Supabase.</div>';return;}
   const fmt=v=>rankMetrica==='cant'?String(v):('$'+fNum(v));
@@ -2594,7 +2594,7 @@ function renderProdItems(){
       <div class="prod-grid">
         <div><label class="pl">Cantidad</label><input type="number" min="1" value="${it.cantidad||1}" oninput="prodSetCant(${idx},this.value)"/></div>
         <div><label class="pl">Precio venta c/u</label><input type="number" placeholder="0" value="${it.precio??''}" oninput="prodSetNum(${idx},'precio',this.value)"/></div>
-        ${soyVendedor()?'':`<div><label class="pl">Costo producto c/u</label><input type="number" placeholder="0" value="${it.costoP??''}" oninput="prodSetNum(${idx},'costoP',this.value)"/></div>
+        ${soyVendedor()?'':`<div><label class="pl">Costo producto c/u${fabPropiaForm()?' <span style="color:var(--text3);text-transform:none;letter-spacing:0">· automático</span>':''}</label><input type="number" ${fabPropiaForm()?'readonly tabindex="-1" style="opacity:.75" placeholder="Falta en la tabla de costos"':'placeholder="0"'} value="${it.costoP??''}" oninput="prodSetNum(${idx},'costoP',this.value)"/></div>
         <div><label class="pl">Costo flete c/u</label><input type="number" placeholder="0" value="${it.costoF??''}" oninput="prodSetNum(${idx},'costoF',this.value)"/></div>`}
       </div>
     </div>`;
@@ -2606,16 +2606,20 @@ function prodToggleOpen(i){prodItems[i].open=!prodItems[i].open;renderProdItems(
 function prodSetTipo(i,v){const it=prodItems[i];it.prod=v;it.modelo='';it.cono='35';it.fibra=false;it.libre='';renderProdItems();}
 // El costo de fabricar se completa solo (con la base de fibra si la lleva) cuando
 // lo fabrica Remeco. Si se fabrica en otra empresa, el costo se escribe a mano.
+// ¿Lo fabrica Remeco? Entonces el costo es automatico y no se puede escribir
+function fabPropiaForm(){
+  const fs=document.getElementById('f-fabricante');
+  return !fs||!fs.value||fs.value===FAB_PROPIA||fs.value==='__nueva__';
+}
 function autoCostoItem(it){
   if(miRol!=='admin')return;
-  if(it.costoManual)return; // lo escribio a mano: no se pisa
   const fs=document.getElementById('f-fabricante');
   const propia=!fs||!fs.value||fs.value===FAB_PROPIA||fs.value==='__nueva__';
   if(propia){
     // Lo que fabrica Remeco: el costo sale siempre de la tabla
     let c=costoModelo(it.prod,itemModeloStr(it));
     if(c&&it.fibra){const f=COSTOS['extra|base_fibra'];if(f>0&&esAutoconsumo(it.prod,it.modelo))c+=f;}
-    if(c){it.costoAuto=String(Math.round(c));it.costoP=it.costoAuto;}
+    it.costoAuto=c?String(Math.round(c)):'';it.costoP=it.costoAuto;
     return;
   }
   // Fabricado afuera: el costo se escribe a mano; se limpia el automatico que hubiera
@@ -2644,7 +2648,7 @@ function updateTotales(){
   document.getElementById('tot-precio').textContent='$'+fNum(tp);
   document.getElementById('tot-costo').textContent='$'+fNum(tc);
   document.getElementById('tot-flete').textContent='$'+fNum(tf);
-  document.getElementById('tot-gan').textContent='$'+fNum(tp-tc-tf);
+  document.getElementById('tot-gan').textContent='$'+fNum(tp-tc);
 }
 function parseProdItem(prod,modeloFull){
   prod=prod||'Silo Aéreo';
@@ -2665,7 +2669,6 @@ function cargarProdItems(v){
     it.precio=(a.precio!=null&&a.precio!=='')?a.precio:(idx===0?(v.precio||''):'');
     it.costoP=(a.costo_producto!=null&&a.costo_producto!=='')?a.costo_producto:(idx===0?(v.costo_producto||''):'');
     it.costoF=(a.costo_flete!=null&&a.costo_flete!=='')?a.costo_flete:(idx===0?(v.costo_flete||''):'');
-    it.costoManual=!!v.costo_fijo&&esPropia(v)&&(parseFloat(it.costoP)||0)>0;
     it.open=false;
     return it;
   });
@@ -2786,8 +2789,8 @@ function abrirDetalleRentabilidad(){
   const filas=eM.map(v=>{
     const p=parseFloat(v.precio)||0,fl=parseFloat(v.costo_flete)||0;
     const cReal=parseFloat(v.costo_producto)||0,c=costoVenta(v);
-    const origen=c==null?'sin costo':(esPropia(v)&&!v.costo_fijo?'de la tabla de costos':'fijado a mano en la venta');
-    const g=c==null?null:p-c-fl;
+    const origen=c==null?'sin costo':(esPropia(v)?'de la tabla de costos':'cargado en la venta');
+    const g=c==null?null:p-c;
     tp+=p;if(c!=null){tc+=c;tf+=fl;tg+=g;}
     return`<tr style="${c==null?'opacity:.55':''}"><td>${esc(v.cliente)||'—'}<div style="font-size:.6rem;color:var(--text3)">${productosTexto(v)}</div></td>
       <td style="text-align:right">${fPesos(p)}</td><td style="text-align:right">${c==null?'—':fPesos(c)}<div style="font-size:.58rem;color:var(--text3)">${origen}</div></td>
@@ -2797,8 +2800,8 @@ function abrirDetalleRentabilidad(){
   if(!box){box=document.createElement('div');box.id='rentDetalle';box.style.cssText='position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center';document.body.appendChild(box);}
   box.innerHTML=`<div style="background:var(--bg2);border:1px solid var(--border);border-radius:14px 14px 0 0;width:100%;max-width:720px;max-height:88vh;overflow:auto;padding:16px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><div class="inicio-stitle" style="margin:0">Cómo sale la rentabilidad · ${ahora.toLocaleDateString('es-AR',{month:'long'})}</div><button class="vbtn" onclick="document.getElementById('rentDetalle').remove()">✕</button></div>
-    <p class="mmhint" style="margin:0 0 10px">Ganancia de cada venta = precio − costo de fabricar − costo del flete. Las que no tienen costo no entran en el total.</p>
-    <table style="width:100%;font-size:.74rem;border-collapse:collapse"><thead><tr style="color:var(--text3);text-align:right"><th style="text-align:left">Venta</th><th>Precio</th><th>Costo</th><th>Flete</th><th>Ganancia</th></tr></thead><tbody>${filas||'<tr><td colspan="5" style="padding:14px;color:var(--text3)">No hay ventas este mes.</td></tr>'}</tbody>
+    <p class="mmhint" style="margin:0 0 10px">Ganancia de cada venta = precio − costo de fabricar. El flete va aparte y no se resta. Las que no tienen costo no entran en el total.</p>
+    <table style="width:100%;font-size:.74rem;border-collapse:collapse"><thead><tr style="color:var(--text3);text-align:right"><th style="text-align:left">Venta</th><th>Precio</th><th>Costo</th><th>Flete (aparte)</th><th>Ganancia</th></tr></thead><tbody>${filas||'<tr><td colspan="5" style="padding:14px;color:var(--text3)">No hay ventas este mes.</td></tr>'}</tbody>
     <tfoot><tr style="font-weight:800;border-top:1px solid var(--border)"><td>Total con costo</td><td></td><td style="text-align:right">${fPesos(tc)}</td><td style="text-align:right">${fPesos(tf)}</td><td style="text-align:right;color:var(--green)">${fPesos(tg)}</td></tr></tfoot></table>
   </div>`;
   box.onclick=e=>{if(e.target===box)box.remove();};
@@ -3326,9 +3329,6 @@ function costoDeTabla(v){
 // errores). Lo que se fabrica en otra empresa usa el costo cargado a mano.
 function costoVenta(v){
   if(esPropia(v)){
-    // Si se fijo un costo a mano en la venta, vale ese; si no, el de la tabla
-    const fijo=parseFloat(v.costo_producto)||0;
-    if(v.costo_fijo&&fijo>0)return fijo;
     return costoDeTabla(v);
   }
   const real=parseFloat(v.costo_producto)||0;
@@ -3341,11 +3341,16 @@ function gananciaDe(lista){
     const p=parseFloat(v.precio)||0;fact+=p;
     const c=costoVenta(v);
     if(c==null){sinCosto++;return;}
-    factConocida+=p;gan+=p-c-(parseFloat(v.costo_flete)||0);
+    factConocida+=p;gan+=p-c;
   });
   return{fact,gan,factConocida,sinCosto,margen:factConocida>0?Math.round(gan/factConocida*100):0};
 }
-function ventaGan(v){return (parseFloat(v.precio)||0)-(parseFloat(v.costo_producto)||0)-(parseFloat(v.costo_flete)||0);}
+// Ganancia de una venta = precio - costo de fabricar. El flete va aparte: ni se
+// suma al precio ni se resta de la ganancia. Si falta el costo, no cuenta.
+function ventaGan(v){
+  const c=soyVendedor()?(parseFloat(v.costo_producto)||0):costoVenta(v);
+  return c==null?0:(parseFloat(v.precio)||0)-c;
+}
 // Interpreta el período pedido: "enero", "enero 2025", "este mes", "el año pasado"...
 function asPeriodo(q){
   const hoy=new Date();
@@ -4413,9 +4418,6 @@ async function guardarVenta(){
     km:ventaKm,
     user_id:authedUser
   };
-  const fijoAhora=prodItems.some(it=>it.costoManual);
-  if(fijoAhora)data.costo_fijo=true;
-  else if(editId){const pv=ventas.find(x=>String(x.id)===String(editId));if(pv&&pv.costo_fijo)data.costo_fijo=false;}
   const fabSel=document.getElementById('f-fabricante');
   const fabVal=fabSel&&fabSel.value&&fabSel.value!=='__nueva__'?fabSel.value:FAB_PROPIA;
   if(fabVal!==FAB_PROPIA)data.fabricante=fabVal;
@@ -4569,7 +4571,7 @@ function abrirNueva(){
 function verVenta(id){
   const v=ventas.find(x=>x.id===id);if(!v)return;
   const prods=productosDe(v);
-  const precio=parseFloat(v.precio)||0,cp=parseFloat(v.costo_producto)||0,cf=parseFloat(v.costo_flete)||0,gan=precio-cp-cf;
+  const precio=parseFloat(v.precio)||0,cp=(soyVendedor()?(parseFloat(v.costo_producto)||0):(costoVenta(v)||0)),cf=parseFloat(v.costo_flete)||0,gan=precio-cp;
   const margen=precio>0?Math.round(gan/precio*100):0;
   document.getElementById('detalleBody').innerHTML=`
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:3px">
@@ -4710,9 +4712,9 @@ function verCliente(i){
   const cv=c.ventas;
   const fact=cv.reduce((s,v)=>s+(parseFloat(v.precio)||0),0);
   const ent=cv.filter(v=>v.estado==='Entregado').length;
-  const cp=cv.reduce((s,v)=>s+(parseFloat(v.costo_producto)||0),0);
+  const cp=cv.reduce((s,v)=>s+(soyVendedor()?(parseFloat(v.costo_producto)||0):(costoVenta(v)||0)),0);
   const cf=cv.reduce((s,v)=>s+(parseFloat(v.costo_flete)||0),0);
-  const gan=fact-cp-cf;const rp=fact>0?((gan/fact)*100).toFixed(1):0;
+  const gan=fact-cp;const rp=fact>0?((gan/fact)*100).toFixed(1):0;
   document.getElementById('cli-detail').innerHTML=`
     <div style="font-size:1.15rem;font-weight:900;color:var(--gold)">${esc(c.nombre)}</div>
     <div style="margin-top:5px;margin-bottom:12px">${c.telefono?`<div style="color:var(--blue);font-size:.83rem">📞 ${esc(c.telefono)}</div>`:''}${c.cuit?`<div style="color:var(--text2);font-size:.76rem;margin-top:3px">CUIT: ${esc(c.cuit)}</div>`:''}</div>
@@ -5607,7 +5609,7 @@ function mesesDeVentas(n){
     const pr=parseFloat(v.precio)||0;
     f.fact+=pr;f.cant++;
     const cp=soyVendedor()?(parseFloat(v.costo_producto)||0):costoVenta(v);
-    if(cp!=null)f.gan+=pr-cp-(parseFloat(v.costo_flete)||0);
+    if(cp!=null)f.gan+=pr-cp;
     if(v.estado==='Entregado')f.com+=comisionDe(v);
   });
   return out;
@@ -5706,7 +5708,7 @@ function renderGraficoProvincias(lista){
     const p=provDe(v)||'sin provincia';
     const pr=parseFloat(v.precio)||0;
     const a=(agg[p]=agg[p]||{fact:0,gan:0,cant:0});
-    a.fact+=pr;a.cant++;a.gan+=pr-(parseFloat(v.costo_producto)||0)-(parseFloat(v.costo_flete)||0);
+    a.fact+=pr;a.cant++;a.gan+=ventaGan(v);
   });
   const filas=Object.entries(agg).map(([p,a])=>({p,v:a[grafMetrica]||0}))
     .filter(x=>x.v>0).sort((a,b)=>b.v-a.v).slice(0,6);
