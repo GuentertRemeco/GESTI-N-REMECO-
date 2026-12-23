@@ -458,6 +458,14 @@ button{border:none;cursor:pointer;border-radius:7px;font-size:.78rem;font-weight
   .cap-bar-label{font-size:.68rem}
 }
 @media(min-width:769px){.vcards-wrap{display:none}.vtable-wrap{display:block}}
+/* Configuracion: cada seccion se abre en pantalla completa */
+.cfg-full{position:fixed;inset:0;z-index:7100;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px 90px;margin:0!important}
+.cfg-full>*{max-width:640px;margin-left:auto;margin-right:auto}
+.cfg-full>.cfg-sub-head{position:sticky;top:0;z-index:2;max-width:none;margin:0 -16px 16px;padding:13px 16px;background:var(--bg4);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.cfg-full>.cfg-sub-head .cfg-sub-tit{font-weight:900;color:var(--gold);font-size:.92rem;letter-spacing:1.2px;text-transform:uppercase}
+.cfg-full>.cfg-sub-save{position:sticky;bottom:0;max-width:none;margin:20px -16px 0;padding:12px 16px;background:var(--bg4);border-top:1px solid var(--border)}
+.cfg-grupo{font-size:.66rem;letter-spacing:1.6px;color:var(--text3);font-weight:800;text-transform:uppercase;margin:22px 4px 8px}
+.cfg-grupo:first-child{margin-top:4px}
 </style>
 </head>
 <body>
@@ -1105,7 +1113,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v178';
+const VERSION='v180';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -1721,7 +1729,10 @@ function abrirConfig(){
   const pc=document.getElementById('cfg-precios-card');if(pc)pc.style.display=(miRol==='admin')?'block':'none';
   const cc=document.getElementById('cfg-costos-card');if(cc)cc.style.display=(miRol==='admin')?'block':'none';
   // Arrancan todas cerradas
-  ['flete','tarifas','busc','aviso','rank','precios','costos','equipo','hist'].forEach(k=>{const b=document.getElementById('cfg-body-'+k),a=document.getElementById('cfg-arr-'+k);if(b)b.style.display='none';if(a)a.textContent='▶';});
+  cerrarSeccionCfg();
+  ['flete','tarifas','busc','aviso','rank','precios','costos','equipo','sug','hist'].forEach(k=>{const b=document.getElementById('cfg-body-'+k),a=document.getElementById('cfg-arr-'+k);if(b)b.style.display='none';if(a)a.textContent='▶';});
+  ordenarMenuConfig();
+  refrescarGruposCfg();
   document.getElementById('configScreen').style.display='flex';
 }
 // Entra directo a la parte de Flete de Configuracion, ya abierta
@@ -1732,17 +1743,69 @@ function abrirConfigFlete(){
     document.getElementById('cfg-km-camioneta')?.scrollIntoView({behavior:'smooth',block:'center'});
   },80);
 }
+const CFG_TITULOS={flete:'Flete',tarifas:'Tarifas de flete',busc:'Buscador de combinaciones',aviso:'Aviso de salida',rank:'Ranking de vendedores',precios:'Lista de precios',costos:'Costos de fabricación',equipo:'Mis vendedores',sug:'Sugerencias',hist:'Historial de viajes'};
+const CFG_CON_GUARDAR=['flete','tarifas','busc','aviso'];
+let cfgSeccion=null;
+function cerrarSeccionCfg(){
+  if(!cfgSeccion)return;
+  const b=document.getElementById('cfg-body-'+cfgSeccion);
+  if(b){
+    b.classList.remove('cfg-full');b.style.display='none';
+    b.querySelectorAll(':scope>.cfg-sub-head,:scope>.cfg-sub-save').forEach(x=>x.remove());
+  }
+  const a=document.getElementById('cfg-arr-'+cfgSeccion);if(a)a.textContent='▶';
+  cfgSeccion=null;
+}
 function toggleCfg(k){
-  const b=document.getElementById('cfg-body-'+k),a=document.getElementById('cfg-arr-'+k);
-  if(!b)return;const open=b.style.display!=='none';
-  b.style.display=open?'none':'block';if(a)a.textContent=open?'▶':'▼';
-  if(!open&&k==='tarifas')renderTarifas();
-  if(!open&&k==='sug')cargarSugerencias();
-  if(!open&&k==='rank')cargarRanking();
-  if(!open&&k==='precios')cargarListaPrecios();
-  if(!open&&k==='costos')cargarListaCostos();
-  if(!open&&k==='equipo')cargarMiEquipo();
-  if(!open&&k==='hist')renderHistorialCfg();
+  const b=document.getElementById('cfg-body-'+k);
+  if(!b)return;
+  if(cfgSeccion&&cfgSeccion!==k)cerrarSeccionCfg();
+  if(cfgSeccion===k){cerrarSeccionCfg();return;}
+  cfgSeccion=k;
+  b.style.display='block';b.classList.add('cfg-full');
+  const head=document.createElement('div');head.className='cfg-sub-head';
+  head.innerHTML='<button class="bd" style="padding:8px 13px" onclick="cerrarSeccionCfg()">← Volver</button><div class="cfg-sub-tit">'+(CFG_TITULOS[k]||'')+'</div>';
+  b.insertBefore(head,b.firstChild);
+  if(CFG_CON_GUARDAR.includes(k)){
+    const bar=document.createElement('div');bar.className='cfg-sub-save';
+    bar.innerHTML='<button class="bg" onclick="guardarConfig()" style="width:100%;padding:12px;font-size:.9rem;font-weight:800">Guardar</button>';
+    b.appendChild(bar);
+  }
+  b.scrollTop=0;
+  if(k==='tarifas')renderTarifas();
+  if(k==='sug')cargarSugerencias();
+  if(k==='rank')cargarRanking();
+  if(k==='precios')cargarListaPrecios();
+  if(k==='costos')cargarListaCostos();
+  if(k==='equipo')cargarMiEquipo();
+  if(k==='hist')renderHistorialCfg();
+}
+// Esconde el titulo de un grupo si todas sus secciones estan ocultas (segun el rol)
+function refrescarGruposCfg(){
+  document.querySelectorAll('.cfg-grupo').forEach(h=>{
+    const visible=h.dataset.ks.split(',').some(k=>{const b=document.getElementById('cfg-body-'+k);return b&&b.parentElement.style.display!=='none';});
+    h.style.display=visible?'':'none';
+  });
+}
+// Ordena el menu de Configuracion en grupos (una sola vez)
+function ordenarMenuConfig(){
+  const cont=document.getElementById('cfg-body-flete').parentElement.parentElement;
+  if(cont.dataset.ordenado)return;
+  cont.dataset.ordenado='1';
+  const grupos=[['Fletes',['flete','tarifas','busc','aviso']],['Precios y costos',['precios','costos']],['Equipo',['equipo','rank']],['Seguimiento',['hist','sug']]];
+  const pie=document.createDocumentFragment();
+  grupos.forEach(([t,ks])=>{
+    const h=document.createElement('div');h.className='cfg-grupo';h.textContent=t;h.dataset.ks=ks.join(',');pie.appendChild(h);
+    ks.forEach(k=>{
+      const body=document.getElementById('cfg-body-'+k);if(!body)return;
+      const card=body.parentElement;
+      card.style.marginTop='0';card.style.marginBottom='8px';
+      pie.appendChild(card);
+    });
+  });
+  // Se saca el boton general de guardar: ahora cada seccion tiene el suyo
+  cont.querySelectorAll(':scope>button.bg').forEach(x=>{if(/Guardar configuración/.test(x.textContent))x.remove();});
+  cont.appendChild(pie);
 }
 function renderHistorialCfg(){
   const el=document.getElementById('cfg-hist-lista');if(!el)return;
@@ -2139,7 +2202,7 @@ async function cargarRanking(){
   </div>`;}).join('')
   +`<div style="font-size:.63rem;color:var(--text3);margin-top:8px;line-height:1.5">Se leyeron <b>${(vs||[]).length}</b> ventas en total; <b>${enPer}</b> caen en el período elegido, repartidas entre <b>${filas.length}</b> vendedores.${enPer<(vs||[]).length?'<br>Si falta alguien, probá con "Todo el tiempo".':''}<br>Los nombres salen de la tabla "vendedores" de Supabase.</div>`;
 }
-function cerrarConfig(){document.getElementById('configScreen').style.display='none';}
+function cerrarConfig(){cerrarSeccionCfg();document.getElementById('configScreen').style.display='none';}
 function guardarConfig(){
   const n=parseFloat(document.getElementById('cfg-precio-km').value);
   if(isNaN(n)||n<=0){toast('Poné un precio por km válido');return;}
@@ -2154,7 +2217,7 @@ function guardarConfig(){
   const da=parseFloat(document.getElementById('cfg-dias-aviso').value);
   if(da>0){DIAS_AVISO=da;localStorage.setItem('remeco_dias_aviso',da);}
   guardarVehiculos();guardarCapacidades();guardarTarifasAncho();guardarTarifasModelo();
-  renderViajes();renderProxFletes();if(simParadas.length)renderSimParadas();cerrarConfig();toast('Configuración guardada ✓');
+  renderViajes();renderProxFletes();if(simParadas.length)renderSimParadas();cerrarSeccionCfg();toast('Configuración guardada ✓');
 }
 // ── EL FLETE SALE DEL VEHÍCULO, NO DE CADA SILO ──────────────
 // Primero se busca completar una carga de la camioneta con tráiler. Cuando la
