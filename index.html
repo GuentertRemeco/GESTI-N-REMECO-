@@ -879,6 +879,7 @@ button{border:none;cursor:pointer;border-radius:7px;font-size:.78rem;font-weight
     <p class="mmhint" id="ve-sub" style="margin-bottom:12px"></p>
     <div class="fg"><label>Nombre</label><input id="ve-nombre" placeholder="Nombre y apellido" onkeydown="if(event.key==='Enter')guardarVendedor()"/></div>
     <div class="fg"><label>Teléfono</label><input id="ve-telefono" type="tel" placeholder="2954201051" onkeydown="if(event.key==='Enter')guardarVendedor()"/></div>
+    <div class="fg"><label>Mail para los presupuestos</label><input id="ve-mail" type="email" placeholder="Vacío = el de la fábrica o el de su cuenta" onkeydown="if(event.key==='Enter')guardarVendedor()"/></div>
     <div class="fg" id="ve-cargo-box"><label>Cargo</label><input id="ve-cargo" placeholder="Dueño, Administrador…" onkeydown="if(event.key==='Enter')guardarVendedor()"/></div>
     <div class="fg" id="ve-com-box"><label>Comisión (% sobre el precio del silo, sin flete)</label><input id="ve-comision" type="number" min="0" max="100" step="0.5" placeholder="Vacío = usa el general" onkeydown="if(event.key==='Enter')guardarVendedor()"/></div>
     <p class="mmhint">El teléfono es el que sale en los presupuestos que él manda. El nombre es el que ve todo el equipo en el ranking.</p>
@@ -1113,7 +1114,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v182';
+const VERSION='v183';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -1271,7 +1272,7 @@ async function cerrarSesion(){
 
 // ── AUTENTICACIÓN (Supabase Auth) ────────────────────────────
 let authMode='login',authedUser=null,authedEmail=null;
-let miEmpresa=null,miRol=null,miTelefono='';
+let miEmpresa=null,miRol=null,miTelefono='',miMailPres='';
 let PRECIOS=[],CFG={},CFG_RAW={}; // lista de precios en dólares y parámetros, desde Supabase // de la tabla vendedores: a qué empresa pertenezco y si soy dueño
 const MAIN_EMAIL='guentergerherd@gmail.com';
 let rankMetrica='fact';
@@ -2071,6 +2072,7 @@ function editarVendedor(uid){
   vendEditando=uid;
   document.getElementById('ve-sub').textContent=v.rol==='admin'?(v.cargo||'Administrador')+' · ve todo':'Vendedor · ve solo lo suyo';
   document.getElementById('ve-cargo').value=v.cargo||'';
+  document.getElementById('ve-mail').value=v.email_presupuesto||'';
   document.getElementById('ve-cargo-box').style.display=(v.rol==='admin'&&!(typeof soyVendedor==='function'&&soyVendedor()))?'block':'none';
   document.getElementById('ve-nombre').value=v.nombre||'';
   document.getElementById('ve-telefono').value=v.telefono||'';
@@ -2096,16 +2098,19 @@ async function guardarVendedor(){
   if(v){v.nombre=nombre;v.telefono=tel;if(puedeCom){v.comision_pct=comNum;comisionPorUsuario[uid]=comNum;}if(puedeCargo)v.cargo=cargoTxt||null;}
   cerrarVendedor();renderMiEquipo();renderStats();
   try{
-    const campos={nombre,telefono:tel||null};if(puedeCom)campos.comision_pct=comNum;if(puedeCargo)campos.cargo=cargoTxt||null;
+    const mailTxt=(document.getElementById('ve-mail').value||'').trim();
+    const campos={nombre,telefono:tel||null};if(mailTxt||(v&&v.email_presupuesto))campos.email_presupuesto=mailTxt||null;
+    if(puedeCom)campos.comision_pct=comNum;if(puedeCargo)campos.cargo=cargoTxt||null;
     const r=await sb.from('vendedores').update(campos).eq('user_id',uid);
     if(r.error)throw r.error;
-    if(uid===authedUser){miTelefono=tel;const p=getPerfil();savePerfil({...p,nombre});aplicarPerfil();}
+    if(v)v.email_presupuesto=mailTxt||null;
+    if(uid===authedUser){miTelefono=tel;miMailPres=mailTxt;const p=getPerfil();savePerfil({...p,nombre});aplicarPerfil();}
     toast('✓ Guardado');
     if(_vendCache)_vendCache[uid]=nombre;
     renderRankingInicio();
   }catch(e){
     const m=String(e&&e.message||e);
-    toast(/cargo/i.test(m)?'Falta correr sql/remeco_cargo_vendedor.sql en Supabase para guardar el cargo'
+    toast(/email_presupuesto/i.test(m)?'Falta correr sql/remeco_mail_presupuesto.sql en Supabase para guardar el mail':/cargo/i.test(m)?'Falta correr sql/remeco_cargo_vendedor.sql en Supabase para guardar el cargo'
       :/comision_pct/i.test(m)?'Falta correr sql/remeco_comision_vendedor.sql en Supabase para guardar la comisión'
       :/column .*telefono|telefono.* does not exist/i.test(m)
       ?'Falta correr sql/remeco_telefono_vendedor.sql en Supabase para guardar el teléfono'
@@ -2690,7 +2695,7 @@ async function cargarDatos(){
   try{const{data:mv,error:me}=await sb.from('vendedores').select('*').eq('user_id',authedUser).maybeSingle();
     if(me)console.error('[Remeco] No se pudo leer tu ficha de vendedor:',me);
     if(mv){
-      miEmpresa=mv.empresa_id;miRol=mv.rol;miTelefono=mv.telefono||'';
+      miEmpresa=mv.empresa_id;miRol=mv.rol;miTelefono=mv.telefono||'';miMailPres=mv.email_presupuesto||'';
       // El nombre lo cargo el duenio al invitar: que no haya que escribirlo
       // de nuevo en cada telefono.
       const p=getPerfil();
@@ -5844,7 +5849,11 @@ function aplicarRol(){
 
 // El telefono que sale en el presupuesto es el del vendedor que lo hace: el
 // cliente lo tiene que poder llamar a el, no a la fabrica.
-function telPresupuesto(){return (miTelefono||'').trim()||TEL_FABRICA;}
+// Telefono y mail que salen en el presupuesto: los de quien lo hace. Solo si es
+// de la empresa de la fabrica se usan los de la fabrica cuando no cargo los suyos.
+function esEmpresaFabrica(){return !miEmpresa||miEmpresa===1;}
+function telPresupuesto(){return (miTelefono||'').trim()||(esEmpresaFabrica()?TEL_FABRICA:'');}
+function mailPresupuesto(){return (miMailPres||'').trim()||(esEmpresaFabrica()?MAIL_FABRICA:(authedEmail||''));}
 // ── CALCULADORA DE PRESUPUESTO (pantalla de entrada) ─────────
 // Sigue el mismo camino que la calculadora vieja: Cliente → Agregar Silo →
 // Flete → Margen e Impuestos → Crear Vista Previa. La vista previa se puede
@@ -6149,7 +6158,7 @@ function calcPintarHoja(){
     <img src="img/logo-remeco.png" alt="Metalúrgica Remeco"/>
     <div style="flex:1">
       <h3>Metalúrgica Remeco.</h3>
-      <div class="emp">Colonia Menonita<br>Tel: ${esc(telPresupuesto())}<br>${MAIL_FABRICA}</div>
+      <div class="emp">Colonia Menonita<br>Tel: ${esc(telPresupuesto())}<br>${esc(mailPresupuesto())}</div>
     </div>
   </div>
   <div style="margin-top:22px"><strong>Estimado ${esc(calc.cliente)}:</strong><br>Le agradecemos su consulta y hacemos la siguiente oferta según nuestra comunicación previa.</div>
@@ -6228,7 +6237,7 @@ async function calcPDF(){
   if(logo){const w=42,h=w*logo.h/logo.w;d.addImage(logo.url,'JPEG',M,y,w,h);}
   d.setFont('helvetica','bold').setFontSize(11).text('Metalúrgica Remeco.',ANCHO-M,y+4,{align:'right'});
   d.setFont('helvetica','normal').setFontSize(9).setTextColor(70,80,95);
-  ['Colonia Menonita','Tel: '+telPresupuesto(),MAIL_FABRICA,
+  ['Colonia Menonita','Tel: '+telPresupuesto(),mailPresupuesto(),
    'Presupuesto del '+new Date().toLocaleDateString('es-AR')]
     .forEach((t,i)=>d.text(t,ANCHO-M,y+10+i*4.6,{align:'right'}));
   d.setTextColor(17,32,46);
