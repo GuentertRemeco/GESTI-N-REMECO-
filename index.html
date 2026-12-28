@@ -1114,7 +1114,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v183';
+const VERSION='v185';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -1173,7 +1173,7 @@ let DESVIO_MAX=parseFloat(localStorage.getItem('remeco_desvio'))||150; // km má
 let DIAS_AVISO=parseFloat(localStorage.getItem('remeco_dias_aviso'))||3; // días antes de la salida en que se pide confirmar la fecha
 
 const AEREO_MODELOS=['6TN','10TN','16TN','22TN','28TN','30TN','40TN','50TN','60TN','62TN','72TN','80TN','100TN','120TN','140TN','150TN','175TN','200TN'];
-const AUTO_MODELOS=['2 TN 12 bocas','2 TN 18 bocas','4 TN','7 TN','7 TN con alero al medio','12 TN','12 TN alero grande','12 TN con alero al medio','12 TN cambio de base','18 TN alero al medio','18 TN cambio de base'];
+const AUTO_MODELOS=['2 TN 12 bocas','2 TN 18 bocas','4 TN','7 TN','7 TN con alero al medio','12 TN','12 TN alero grande','12 TN con alero al medio','12 TN cambio de base','18 TN alero al medio','18 TN alero grande','18 TN cambio de base'];
 const CAP_AEREO={'6':8,'10':8,'16':6,'22':6,'28':6,'30':3,'40':3,'50':3,'60':3,'62':3,'72':3,'80':2,'100':2,'120':2,'140':2,'150':1,'175':1,'200':1};
 const CAP_AUTO={'2':8,'4':8,'7':6,'12':5,'18':5};
 const CAP_AEREO_CAMION={'6':12,'10':12,'16':9,'22':9,'28':9,'30':4.5,'40':4.5,'50':4.5,'60':4.5,'62':3.5,'72':3.5,'80':3,'100':3,'120':3,'140':3,'150':1,'175':1,'200':1};
@@ -1905,7 +1905,7 @@ function baseSolaRef(){
   return{id:BASE_SOLO_ID,tipo:'comedero',modelo:'Cambio de base',usd:cfgNum('base_fibra',1077),activo:true,
          descripciones:{'35':'Cambio de base de fibra para silo comedero autoconsumo 12tn, base 3.95mts de diámetro, para cilindro de 3.15mts de diámetro. No incluye el techo'}};
 }
-function precioSilo(modeloId,{cono=35,fibra=false,margen=0}={}){
+function precioSilo(modeloId,{cono=35,fibra=false,margen=0,epoxi='no'}={}){
   if(modeloId===BASE_SOLO_ID)fibra=false; // el precio ya es el de la base
   const p=modeloId===BASE_SOLO_ID?baseSolaRef():PRECIOS.find(x=>String(x.id)===String(modeloId));
   if(!p)return null;
@@ -1913,6 +1913,9 @@ function precioSilo(modeloId,{cono=35,fibra=false,margen=0}={}){
   if(cono===45)usd*=1+cfgNum('cono45',20)/100;
   else if(cono===55)usd*=1+cfgNum('cono55',30)/100;
   if(fibra)usd+=cfgNum('base_fibra',1077);
+  // Epoxi interior (para fertilizante): un porcentaje sobre el precio del silo
+  if(epoxi==='base')usd*=1+cfgNum('epoxi_base',6)/100;
+  else if(epoxi==='total')usd*=1+cfgNum('epoxi_total',12)/100;
   if(margen)usd*=1+margen/100;
   return{usd,ars:Math.round(usd*cfgNum('dolar',1485)),ref:p,
          descripcion:descripcionSilo(p,cono)};
@@ -1947,6 +1950,7 @@ async function cargarListaPrecios(){
     <div class="frow">${campo('cono45','Cono 45° (% extra)',20,'0.1')}${campo('cono55','Cono 55° (% extra)',30,'0.1')}</div>
     <div class="frow">${campo('base_fibra','Base de fibra (USD)',1077)}${campo('comision','Comisión del vendedor (%)',0,'0.1')}</div>
     <div class="frow">${campo('comision_fab','Comisión de fabricación (%)',0,'0.1')}</div>
+    <div class="frow">${campo('epoxi_base','Epoxi solo la base (% extra)',6,'0.1')}${campo('epoxi_total','Epoxi todo el interior (% extra)',12,'0.1')}</div>
     <p class="mmhint">Cuando se mueve el dólar, cambiás un solo número y se actualiza toda la lista.</p>
     ${grupo('aereo','Silos Base Aérea')}
     ${grupo('comedero','Comederos / Autoconsumo')}
@@ -1954,7 +1958,7 @@ async function cargarListaPrecios(){
 }
 async function guardarPrecios(){
   const cambios=[];
-  ['dolar','iva','cono45','cono55','base_fibra','comision','comision_fab'].forEach(k=>{
+  ['dolar','iva','cono45','cono55','base_fibra','comision','comision_fab','epoxi_base','epoxi_total'].forEach(k=>{
     const e=document.getElementById('cfgp-'+k);
     if(e&&e.value!=='')cambios.push({clave:k,valor:String(parseFloat(e.value))});
   });
@@ -2557,7 +2561,7 @@ function modelosDe(prod){return prod==='Autoconsumo'?AUTO_MODELOS:AEREO_MODELOS;
 function itemModeloStr(it){
   if(it.prod==='Personalizado')return it.libre||'';
   if(!it.modelo)return '';
-  if(it.prod==='Silo Aéreo')return it.modelo+' · Cono '+(it.cono||'35')+'°';
+  if(it.prod==='Silo Aéreo')return it.modelo+' · Cono '+(it.cono||'35')+'°'+(it.epoxi==='base'?' · Epoxi en la base':it.epoxi==='total'?' · Epoxi en todo el interior':'');
   if(it.prod==='Autoconsumo'&&(it.modelo.startsWith('12 TN')||it.modelo.startsWith('18 TN'))&&it.fibra)return it.modelo+' · Base de fibra';
   return it.modelo;
 }
@@ -2667,7 +2671,7 @@ function parseProdItem(prod,modeloFull){
   if(!['Silo Aéreo','Autoconsumo','Personalizado'].includes(prod))base.prod=esAutoconsumo(prod,modeloFull)?'Autoconsumo':'Silo Aéreo';
   const partes=(modeloFull||'').split(' · ');
   base.modelo=partes[0]||'';
-  partes.slice(1).forEach(t=>{const c=t.match(/Cono\s*(\d+)/i);if(c)base.cono=c[1];if(/fibra/i.test(t))base.fibra=true;});
+  partes.slice(1).forEach(t=>{const c=t.match(/Cono\s*(\d+)/i);if(c)base.cono=c[1];if(/fibra/i.test(t))base.fibra=true;if(/epoxi.*base/i.test(t))base.epoxi='base';if(/epoxi.*(todo|interior)/i.test(t))base.epoxi='total';});
   return base;
 }
 function cargarProdItems(v){
@@ -5877,6 +5881,7 @@ function calcSetModelo(i,v){
   calcRender();
 }
 function calcSetCono(i,c){calcSilos[i].cono=c;calcRender();}
+function calcSetEpoxi(i,v){calcSilos[i].epoxi=v;calcRender();}
 function calcSetFibra(i,v){calcSilos[i].fibra=v;calcRender();}
 function calcSetFlete(v){calc.flete=v;document.getElementById('calc-flete-box').style.display=v?'block':'none';calcPintarResumen();}
 function calcSetModo(m){
@@ -5900,7 +5905,9 @@ function calcRender(){
     if(s.id&&s.tipo==='aereo'){
       const conos=conosDe(calcRef(s));
       extra=`<div class="calc-silo-t" style="margin-top:12px">Base Cono ${i+1}</div><div class="calc-radios" style="margin-bottom:0">`
-        +conos.map(c=>`<label class="calc-rd"><input type="radio" name="calc-cono-${i}" ${s.cono===c?'checked':''} onchange="calcSetCono(${i},${c})"/><span>${c===35?'Estándar':c+'°'}</span></label>`).join('')+`</div>`;
+        +conos.map(c=>`<label class="calc-rd"><input type="radio" name="calc-cono-${i}" ${s.cono===c?'checked':''} onchange="calcSetCono(${i},${c})"/><span>${c===35?'Estándar':c+'°'}</span></label>`).join('')+`</div>`
+        +`<div class="calc-silo-t" style="margin-top:12px">Epoxi interior (fertilizante)</div><div class="calc-radios" style="margin-bottom:0;flex-wrap:wrap">`
+        +[['no','Sin epoxi'],['base','Solo la base (+'+cfgNum('epoxi_base',6)+'%)'],['total','Todo el interior (+'+cfgNum('epoxi_total',12)+'%)']].map(([k,t])=>`<label class="calc-rd"><input type="radio" name="calc-epoxi-${i}" ${(s.epoxi||'no')===k?'checked':''} onchange="calcSetEpoxi(${i},'${k}')"/><span>${t}</span></label>`).join('')+`</div>`;
     }else if(calcFibraAplica(s)){
       extra=`<label class="calc-ck" style="margin-top:12px"><span>Agregar Base de fibra</span><input type="checkbox" ${s.fibra?'checked':''} onchange="calcSetFibra(${i},this.checked)"/></label>`;
     }
@@ -5924,7 +5931,8 @@ function calcRender(){
 function aMiles(n){return Math.round((parseFloat(n)||0)/1000)*1000;}
 function calcPrecioLinea(s){
   if(!s.id)return null;
-  const pu=precioSilo(s.id,{cono:s.cono,fibra:calcFibraAplica(s)&&s.fibra,margen:calc.margen});
+  const ep=(s.tipo==='aereo'&&s.epoxi)||'no';
+  const pu=precioSilo(s.id,{cono:s.cono,fibra:calcFibraAplica(s)&&s.fibra,margen:calc.margen,epoxi:ep});
   if(!pu)return null;
   const iva=cfgNum('iva',10.5);
   const ars=aMiles(calc.iva?pu.ars:pu.ars/(1+iva/100));
@@ -5932,6 +5940,8 @@ function calcPrecioLinea(s){
   // aparte porque no viene en el texto del modelo.
   let desc=pu.descripcion;
   if(calcFibraAplica(s)&&s.fibra)desc+=', con base de fibra';
+  if(ep==='base')desc+=', con epoxi interior en la base (apto fertilizante)';
+  if(ep==='total')desc+=', con epoxi en todo el interior (apto fertilizante)';
   return{...pu,ars,descripcion:desc,silo:s};
 }
 function calcSilosCargados(){return calcSilos.filter(s=>s.id);}
@@ -6031,7 +6041,7 @@ function calcPintarResumen(){
   const lineas=calcSilosCargados().map(calcPrecioLinea).filter(Boolean);
   if(!lineas.length){el.innerHTML='<div style="color:var(--text3);text-align:center;padding:6px">Elegí la capacidad y acá aparece el precio.</div>';return;}
   const sub=lineas.reduce((a,l)=>a+l.ars,0),fl=calcFleteTotal();
-  el.innerHTML=lineas.map(l=>`<div class="calc-rrow"><span>${esc(calcProdNombre(l.silo))} ${esc(l.ref.modelo)}${l.silo.tipo==='aereo'?' · cono '+l.silo.cono+'°':''}${(calcFibraAplica(l.silo)&&l.silo.fibra)?' · base de fibra':''}</span><span>${fPesos(l.ars)}</span></div>`).join('')
+  el.innerHTML=lineas.map(l=>`<div class="calc-rrow"><span>${esc(calcProdNombre(l.silo))} ${esc(l.ref.modelo)}${l.silo.tipo==='aereo'?' · cono '+l.silo.cono+'°':''}${(calcFibraAplica(l.silo)&&l.silo.fibra)?' · base de fibra':''}${l.silo.tipo==='aereo'&&l.silo.epoxi==='base'?' · epoxi en la base':''}${l.silo.tipo==='aereo'&&l.silo.epoxi==='total'?' · epoxi en todo el interior':''}</span><span>${fPesos(l.ars)}</span></div>`).join('')
     +(calc.flete?(()=>{
       const d=calc.km?calcFleteDetalle():null;
       const vcAll=calcViajeOpc,base=calc.km?calcFleteDetalleBase():null;
@@ -6165,7 +6175,7 @@ function calcPintarHoja(){
   <table>
     <tr><th>Descripción</th><th style="width:120px">Importe</th></tr>
     ${calcGrupos().map((g,gi)=>`<tr>
-      <td><textarea rows="3" oninput="calcPrevGrupo(${gi},'desc',this.value)">${esc(g.desc)}</textarea></td>
+      <td><textarea rows="${Math.max(3,Math.ceil(String(g.desc||'').length/38))}" oninput="calcPrevGrupo(${gi},'desc',this.value)">${esc(g.desc)}</textarea></td>
       <td>${g.idx.length>1?'<div style="font-size:.66rem;color:#556;margin-bottom:2px">Precio por unidad</div>':''}<input class="imp" type="number" value="${Math.round(g.importe)}" oninput="calcPrevGrupo(${gi},'importe',this.value)"/></td>
     </tr>${g.idx.length>1?`<tr><td style="font-weight:700">${g.idx.length} unidades</td><td id="hoja-gt-${gi}" style="text-align:right;font-weight:800">${fPesos(g.importe*g.idx.length)}</td></tr>`:''}`).join('')}
     <tr>
@@ -6328,7 +6338,7 @@ function calcAVenta(){
   if(calc.km)ventaKm=calc.km;
   const n=calcPrev.filas.length||1,fleteUnit=Math.round((parseFloat(calcPrev.flete)||0)/n);
   prodItems=calcPrev.filas.map((f,i)=>({prod:calcProdNombre(f.silo),modelo:calcModeloStr(f.silo),
-    cono:String(f.silo.cono),fibra:calcFibraAplica(f.silo)&&f.silo.fibra,libre:'',cantidad:1,
+    cono:String(f.silo.cono),epoxi:(f.silo.tipo==='aereo'&&f.silo.epoxi)||'no',fibra:calcFibraAplica(f.silo)&&f.silo.fibra,libre:'',cantidad:1,
     precio:String(Math.round(f.importe)),costoP:'',costoF:String(fleteUnit),open:i===0}));
   renderProdItems();
   toast('Revisá los datos del cliente y guardá la venta');
