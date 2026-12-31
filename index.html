@@ -1114,7 +1114,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v185';
+const VERSION='v186';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -2600,10 +2600,16 @@ function renderProdItems(){
         <select class="prod-tipo" onchange="prodSetTipo(${idx},this.value)">${['Silo Aéreo','Autoconsumo','Personalizado'].map(p=>`<option ${p===it.prod?'selected':''}>${p}</option>`).join('')}</select>
         ${modeloField}
       </div>${extras}
+      <div style="margin:2px 0 8px"><label class="pl">Lo fabrica</label>
+        <select class="prod-modelo" style="width:100%" onchange="prodSetFab(${idx},this.value)">
+          <option value="" ${!it.fab?'selected':''}>Igual que la venta</option>
+          ${fabricantesLista(it.fab).map(n=>`<option value="${esc(n)}" ${it.fab===n?'selected':''}>${esc(n)}</option>`).join('')}
+          <option value="__nueva__">+ Agregar otra empresa…</option>
+        </select></div>
       <div class="prod-grid">
         <div><label class="pl">Cantidad</label><input type="number" min="1" value="${it.cantidad||1}" oninput="prodSetCant(${idx},this.value)"/></div>
         <div><label class="pl">Precio venta c/u</label><input type="number" placeholder="0" value="${it.precio??''}" oninput="prodSetNum(${idx},'precio',this.value)"/></div>
-        ${soyVendedor()?'':`<div><label class="pl">Costo producto c/u${costoAutomatico()?' <span style="color:var(--text3);text-transform:none;letter-spacing:0">· automático</span>':''}</label><input type="number" ${costoAutomatico()?'readonly tabindex="-1" style="opacity:.75" placeholder="Falta en la tabla de costos"':'placeholder="0"'} value="${it.costoP??''}" oninput="prodSetNum(${idx},'costoP',this.value)"/></div>
+        ${soyVendedor()?'':`<div><label class="pl">Costo producto c/u${costoAutomatico(it)?' <span style="color:var(--text3);text-transform:none;letter-spacing:0">· automático</span>':''}</label><input type="number" ${costoAutomatico(it)?'readonly tabindex="-1" style="opacity:.75" placeholder="Falta en la tabla de costos"':'placeholder="0"'} value="${it.costoP??''}" oninput="prodSetNum(${idx},'costoP',this.value)"/></div>
         <div><label class="pl">Costo flete c/u</label><input type="number" placeholder="0" value="${it.costoF??''}" oninput="prodSetNum(${idx},'costoF',this.value)"/></div>`}
       </div>
     </div>`;
@@ -2620,13 +2626,14 @@ function fabPropiaForm(){
   const fs=document.getElementById('f-fabricante');
   return !fs||!fs.value||fs.value===FAB_PROPIA||fs.value==='__nueva__';
 }
+// ¿Este producto lo fabrica Remeco? El del producto manda sobre el de la venta.
+function itemPropio(it){return it.fab?it.fab===FAB_PROPIA:fabPropiaForm();}
 // El costo es automatico solo si hay una tabla de costos cargada. Quien todavia
 // no la tiene (por ejemplo otra empresa) escribe el costo a mano.
-function costoAutomatico(){return fabPropiaForm()&&Object.keys(COSTOS).length>0;}
+function costoAutomatico(it){return itemPropio(it)&&Object.keys(COSTOS).length>0;}
 function autoCostoItem(it){
   if(miRol!=='admin')return;
-  const fs=document.getElementById('f-fabricante');
-  const propia=!fs||!fs.value||fs.value===FAB_PROPIA||fs.value==='__nueva__';
+  const propia=itemPropio(it);
   if(propia&&!Object.keys(COSTOS).length)return; // sin tabla: se escribe a mano
   if(propia){
     // Lo que fabrica Remeco: el costo sale siempre de la tabla
@@ -2638,6 +2645,17 @@ function autoCostoItem(it){
   // Fabricado afuera: el costo se escribe a mano; se limpia el automatico que hubiera
   if(it.costoAuto&&String(it.costoP)===String(it.costoAuto))it.costoP='';
   it.costoAuto='';
+}
+// Fabricante de un producto en particular
+function prodSetFab(i,v){
+  const it=prodItems[i];
+  if(v==='__nueva__'){
+    const n=(prompt('Nombre de la empresa que fabrica este producto:')||'').trim();
+    if(!n){renderProdItems();return;}
+    v=n;
+  }
+  it.fab=v;
+  autoCostoItem(it);renderProdItems();
 }
 function prodSetModelo(i,v){
   const it=prodItems[i];it.modelo=v;
@@ -2680,6 +2698,7 @@ function cargarProdItems(v){
   prodItems=arr.map((a,idx)=>{
     const it=parseProdItem(a.producto,a.modelo);
     it.cantidad=a.cantidad||1;
+    it.fab=a.fabricante||'';
     it.precio=(a.precio!=null&&a.precio!=='')?a.precio:(idx===0?(v.precio||''):'');
     it.costoP=(a.costo_producto!=null&&a.costo_producto!=='')?a.costo_producto:(idx===0?(v.costo_producto||''):'');
     it.costoF=(a.costo_flete!=null&&a.costo_flete!=='')?a.costo_flete:(idx===0?(v.costo_flete||''):'');
@@ -2779,8 +2798,10 @@ function ventasInicio(){
   if(soyVendedor())return ventas;
   // 'Toda la fabrica' cuenta solo lo que fabrica Remeco: lo que se manda a
   // fabricar en otra empresa no entra en la facturacion ni la rentabilidad de la fabrica.
-  return alcanceInicio()==='mias'?ventas.filter(v=>v.user_id===authedUser):ventas.filter(esPropia);
+  return alcanceInicio()==='mias'?ventas.filter(v=>v.user_id===authedUser):ventas.filter(tienePropio);
 }
+// Precio que cuenta en Inicio: en 'Toda la fabrica' solo lo que fabrica Remeco
+function pFact(v){return (!soyVendedor()&&alcanceInicio()==='todas')?precioPropio(v):(parseFloat(v.precio)||0);}
 function setAlcanceInicio(a){
   try{localStorage.setItem('remeco_alcance',a);}catch(e){}
   renderStats();
@@ -2801,7 +2822,7 @@ function abrirDetalleRentabilidad(){
   const eM=ventasInicio().filter(v=>{const d=new Date(v.created_at);return d.getMonth()===ahora.getMonth()&&d.getFullYear()===ahora.getFullYear();});
   let tp=0,tc=0,tf=0,tg=0;
   const filas=eM.map(v=>{
-    const p=parseFloat(v.precio)||0,fl=parseFloat(v.costo_flete)||0;
+    const p=precioPropio(v),fl=parseFloat(v.costo_flete)||0;
     const cReal=parseFloat(v.costo_producto)||0,c=costoVenta(v);
     const origen=c==null?'sin costo':(esPropia(v)?'de la tabla de costos':'cargado en la venta');
     const g=c==null?null:p-c;
@@ -2872,7 +2893,7 @@ function renderStats(){
   if(!verMiComision()){const l=document.getElementById('ic-lbl-rent');if(l)l.textContent='Rentabilidad';}
   document.getElementById('ic-mes').textContent=ahora.toLocaleDateString('es-AR',{month:'long'});
   const eM=VT.filter(v=>{const d=new Date(v.created_at);return d.getMonth()===ahora.getMonth()&&d.getFullYear()===ahora.getFullYear();});
-  const fact=eM.reduce((s,v)=>s+(parseFloat(v.precio)||0),0);
+  const fact=eM.reduce((s,v)=>s+pFact(v),0);
   if(verMiComision())pintarMiComision(ahora);
   const gd=gananciaDe(eM);
   document.getElementById('ic-fact').textContent='$'+fNum(fact);
@@ -2885,7 +2906,7 @@ function renderStats(){
     document.getElementById('ic-rent-sub').textContent=eM.length?'Falta cargar el costo de los modelos vendidos (Configuración)':'';
   }
   const mesAnt=ahora.getMonth()===0?11:ahora.getMonth()-1, anioAnt=ahora.getMonth()===0?ahora.getFullYear()-1:ahora.getFullYear();
-  const factA=VT.filter(v=>{const d=new Date(v.created_at);return d.getMonth()===mesAnt&&d.getFullYear()===anioAnt;}).reduce((s,v)=>s+(parseFloat(v.precio)||0),0);
+  const factA=VT.filter(v=>{const d=new Date(v.created_at);return d.getMonth()===mesAnt&&d.getFullYear()===anioAnt;}).reduce((s,v)=>s+pFact(v),0);
   const subEl=document.getElementById('ic-fact-sub');
   const nTxt=eM.length+' venta'+(eM.length===1?'':'s');
   if(factA>0){const dif=Math.round((fact-factA)/factA*100);subEl.textContent=nTxt+' · '+(dif>=0?'↑ ':'↓ ')+Math.abs(dif)+'% vs mes anterior';subEl.style.color=dif>=0?'var(--green)':'var(--red)';}
@@ -3323,8 +3344,8 @@ function costoModelo(producto,modelo){
   return c>0?c:null;
 }
 // Costo de la tabla para una venta (suma de sus productos), o null si falta alguno
-function costoDeTabla(v){
-  const ps=productosDe(v);if(!ps.length)return null;
+function costoDeTabla(v,lista){
+  const ps=lista||productosDe(v);if(!ps.length)return null;
   let t=0;
   for(const a of ps){
     // "Cambio de base": no es un silo nuevo; tiene su propio costo en la tabla.
@@ -3338,22 +3359,31 @@ function costoDeTabla(v){
   }
   return t;
 }
-// Costo de una venta. Lo que fabrica Remeco usa SIEMPRE la tabla de costos
-// (el numero escrito a mano en la venta no cuenta, porque se prestaba a
-// errores). Lo que se fabrica en otra empresa usa el costo cargado a mano.
+// Costo de lo que fabrica Remeco en una venta. Sale SIEMPRE de la tabla de
+// costos (el numero escrito a mano no cuenta). Lo que se fabrica en otra
+// empresa no entra en la cuenta de la fabrica.
 function costoVenta(v){
-  if(esPropia(v)){
-    if(!Object.keys(COSTOS).length){const r0=parseFloat(v.costo_producto)||0;return r0>0?r0:null;} // sin tabla de costos
-    return costoDeTabla(v);
+  const ps=productosDe(v);
+  if(!ps.length){
+    if(esPropia(v)&&Object.keys(COSTOS).length)return null;
+    const r=parseFloat(v.costo_producto)||0;return r>0?r:null;
   }
-  const real=parseFloat(v.costo_producto)||0;
-  return real>0?real:null;
+  const propios=ps.filter(a=>esPropiaProd(v,a));
+  if(!propios.length)return 0;
+  if(!Object.keys(COSTOS).length){ // sin tabla de costos: se usa el costo cargado
+    if(propios.length===ps.length){const r0=parseFloat(v.costo_producto)||0;return r0>0?r0:null;}
+    let t=0;for(const a of propios){const c=parseFloat(a.costo_producto)||0;if(!(c>0))return null;t+=c*(a.cantidad||1);}
+    return t;
+  }
+  return costoDeTabla(v,propios);
 }
 // Ganancia de un grupo de ventas: solo cuentan las que tienen costo conocido
 function gananciaDe(lista){
   let fact=0,gan=0,factConocida=0,sinCosto=0;
   lista.forEach(v=>{
-    const p=parseFloat(v.precio)||0;fact+=p;
+    fact+=parseFloat(v.precio)||0;
+    if(!tienePropio(v))return; // lo fabricado afuera no es de la fabrica
+    const p=precioPropio(v);
     const c=costoVenta(v);
     if(c==null){sinCosto++;return;}
     factConocida+=p;gan+=p-c;
@@ -3364,7 +3394,7 @@ function gananciaDe(lista){
 // suma al precio ni se resta de la ganancia. Si falta el costo, no cuenta.
 function ventaGan(v){
   const c=soyVendedor()?(parseFloat(v.costo_producto)||0):costoVenta(v);
-  return c==null?0:(parseFloat(v.precio)||0)-c;
+  return c==null?0:precioPropio(v)-c;
 }
 // Interpreta el período pedido: "enero", "enero 2025", "este mes", "el año pasado"...
 function asPeriodo(q){
@@ -3637,7 +3667,7 @@ function asFiltrarSinViaje(){
 // ── Que fabrico primero ──────────────────────────────────────
 // Falta fabricarlo solo si todavia esta Confirmado o En produccion: Listo para
 // entregar ya esta terminado, esperando camion.
-function porFabricar(v){return esPropia(v)&&!['Listo para entregar','En camino','Entregado'].includes(v.estado);}
+function porFabricar(v){return tienePropio(v)&&!['Listo para entregar','En camino','Entregado'].includes(v.estado);}
 function asFabricar(){
   const l=ventas.filter(porFabricar)
     .sort((a,b)=>{const x=diasHasta(a.fecha_entrega),y=diasHasta(b.fecha_entrega);
@@ -4413,7 +4443,7 @@ async function guardarVenta(){
   const errBox=document.getElementById('ventaErr');
   const mostrarErr=t=>{if(errBox){errBox.textContent=t;errBox.style.display='block';errBox.scrollIntoView({block:'nearest'});}toast(t,9000);};
   if(errBox)errBox.style.display='none';
-  const productos=prodItems.map(it=>({producto:it.prod,modelo:itemModeloStr(it),cantidad:it.cantidad||1,precio:parseFloat(it.precio)||0,costo_producto:parseFloat(it.costoP)||0,costo_flete:parseFloat(it.costoF)||0})).filter(p=>p.modelo);
+  const productos=prodItems.map(it=>({producto:it.prod,modelo:itemModeloStr(it),cantidad:it.cantidad||1,precio:parseFloat(it.precio)||0,costo_producto:parseFloat(it.costoP)||0,costo_flete:parseFloat(it.costoF)||0,...(it.fab&&it.fab!==((document.getElementById('f-fabricante')||{}).value&&(document.getElementById('f-fabricante')||{}).value!=='__nueva__'?document.getElementById('f-fabricante').value:FAB_PROPIA)?{fabricante:it.fab}:{})})).filter(p=>p.modelo);
   const tot=(f)=>productos.reduce((s,p)=>s+(p[f]||0)*(p.cantidad||1),0);
   const data={
     cliente:document.getElementById('f-cliente').value.trim(),
@@ -4546,10 +4576,37 @@ function setModalRO(ro){
 // Quien fabrica lo vendido. Por defecto la fabrica; se pueden sumar otras
 // empresas (productos que se compran afuera y se cargan para organizar fletes).
 const FAB_PROPIA='Metalúrgica Remeco';
-function esPropia(v){return !v||!v.fabricante||v.fabricante===FAB_PROPIA;}
+// El fabricante puede ser por venta o, si hay productos de dos fabricantes en la
+// misma venta, por producto (el del producto manda sobre el de la venta).
+function fabDeProd(v,a){return (a&&a.fabricante)||(v&&v.fabricante)||FAB_PROPIA;}
+function esPropiaProd(v,a){return fabDeProd(v,a)===FAB_PROPIA;}
+function esPropia(v){
+  if(!v)return true;
+  const ps=productosDe(v);
+  return ps.length?ps.every(a=>esPropiaProd(v,a)):(!v.fabricante||v.fabricante===FAB_PROPIA);
+}
+function tienePropio(v){
+  const ps=productosDe(v);
+  return ps.length?ps.some(a=>esPropiaProd(v,a)):(!v.fabricante||v.fabricante===FAB_PROPIA);
+}
+// Cuanto del precio de la venta es de lo que fabrica Remeco
+function precioPropio(v){
+  const ps=productosDe(v);
+  if(!ps.length)return esPropia(v)?(parseFloat(v.precio)||0):0;
+  if(ps.every(a=>esPropiaProd(v,a)))return parseFloat(v.precio)||0;
+  return ps.filter(a=>esPropiaProd(v,a)).reduce((t,a)=>t+(parseFloat(a.precio)||0)*(a.cantidad||1),0);
+}
+function fabricantesAjenos(v){
+  const set=new Set();
+  const ps=productosDe(v);
+  if(ps.length)ps.forEach(a=>{const f=fabDeProd(v,a);if(f!==FAB_PROPIA)set.add(f);});
+  else if(v&&v.fabricante&&v.fabricante!==FAB_PROPIA)set.add(v.fabricante);
+  return [...set];
+}
 function fabricantesLista(extra){
   const l=[FAB_PROPIA];
-  (ventas||[]).forEach(v=>{if(v.fabricante&&!l.includes(v.fabricante))l.push(v.fabricante);});
+  (ventas||[]).forEach(v=>{if(v.fabricante&&!l.includes(v.fabricante))l.push(v.fabricante);productosDe(v).forEach(a=>{if(a.fabricante&&!l.includes(a.fabricante))l.push(a.fabricante);});});
+  (typeof prodItems!=='undefined'?prodItems:[]).forEach(it=>{if(it.fab&&!l.includes(it.fab))l.push(it.fab);});
   if(extra&&!l.includes(extra))l.push(extra);
   return l;
 }
@@ -4568,7 +4625,8 @@ function fabricanteCambio(el){
   prodItems.forEach(autoCostoItem);renderProdItems();
 }
 function selloFab(v,estilo){
-  return esPropia(v)?'':`<span style="${estilo||'font-size:.64rem;color:#e8a33d;display:block;margin-top:2px'}">🏷 ${esc(v.fabricante)}</span>`;
+  const aj=fabricantesAjenos(v);
+  return aj.length?`<span style="${estilo||'font-size:.64rem;color:#e8a33d;display:block;margin-top:2px'}">🏷 ${esc(aj.join(' + '))}${esPropia(v)?'':(tienePropio(v)?' (parte)':'')}</span>`:'';
 }
 function abrirNueva(){
   editId=null;ventaKm=null;
@@ -4632,7 +4690,7 @@ function abrirEditar(id,ro){
   cargarProdItems(v);
   document.getElementById('f-estado').value=v.estado||'Confirmado';
   poblarFabricantes(null,v.fabricante||FAB_PROPIA);
-  if(!ro)prodItems.forEach(autoCostoItem);
+  if(!ro){prodItems.forEach(autoCostoItem);renderProdItems();}
   document.getElementById('f-fecha-entrega').value=v.fecha_entrega||'';document.getElementById('f-localidad').value=v.localidad||'';
   document.getElementById('f-notas').value=v.notas||'';
   setModalRO(ro);
@@ -5621,10 +5679,10 @@ function mesesDeVentas(n){
     const d=new Date(v.created_at);
     const f=out.find(x=>x.anio===d.getFullYear()&&x.mes===d.getMonth());
     if(!f)return;
-    const pr=parseFloat(v.precio)||0;
+    const pr=pFact(v);
     f.fact+=pr;f.cant++;
     const cp=soyVendedor()?(parseFloat(v.costo_producto)||0):costoVenta(v);
-    if(cp!=null)f.gan+=pr-cp;
+    if(cp!=null&&tienePropio(v))f.gan+=precioPropio(v)-cp;
     if(v.estado==='Entregado')f.com+=comisionDe(v);
   });
   return out;
