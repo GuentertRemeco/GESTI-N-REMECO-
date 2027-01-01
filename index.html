@@ -1098,7 +1098,6 @@ button{border:none;cursor:pointer;border-radius:7px;font-size:.78rem;font-weight
     <div id="cfg-meta-card" style="display:none;margin:18px 0 0;background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:16px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <div class="inicio-stitle" style="margin:0">Meta del año <span id="meta-anio"></span></div>
-        <button class="bd" style="padding:5px 10px;font-size:.7rem" onclick="editarMeta()">Cambiar meta</button>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:baseline;margin:12px 0 7px">
         <div id="meta-lleva" style="font-weight:900;font-size:.92rem;min-width:0"></div>
@@ -1721,18 +1720,9 @@ function barraCapacidad(paradas){
 function nombreProd(a){const tipo=(a.producto==='Silo Aéreo'||a.producto==='Autoconsumo')?a.producto+' ':'';const cant=(a.cantidad&&a.cantidad>1)?` ×${a.cantidad}`:'';return`${tipo}${esc(a.modelo)}${cant}`;}
 // ── COBRO DE FLETE (método por tramos: taxi compartido) ──────
 function setPrecioKm(v){const n=parseFloat(v);if(!isNaN(n)&&n>0){PRECIO_KM=n;localStorage.setItem('remeco_precio_km',n);renderViajes();renderProxFletes();}}
-// Meta anual de facturacion (con IVA) de lo que fabrica Remeco. Se guarda en este
-// navegador; por defecto 900 millones.
+// Meta anual de facturacion (con IVA) de lo que fabrica Remeco. // fija: 900 millones.
 const META_DEF=900000000;
-function metaAnual(){let g=0;try{g=parseFloat(localStorage.getItem('remeco_meta'));}catch(e){}return g>0?g:META_DEF;}
-function editarMeta(){
-  const v=prompt('Meta de facturación del año, en pesos (con IVA):',String(metaAnual()));
-  if(v===null)return;
-  const n=parseFloat(String(v).replace(/\./g,'').replace(/,/g,'.').replace(/[^0-9.]/g,''));
-  if(!(n>0)){toast('Ese monto no sirve');return;}
-  try{localStorage.setItem('remeco_meta',String(Math.round(n)));}catch(e){}
-  pintarMeta();
-}
+function metaAnual(){return META_DEF;}
 function pintarMeta(){
   const c=document.getElementById('cfg-meta-card');if(!c)return;
   if(soyVendedor()){c.style.display='none';return;}
