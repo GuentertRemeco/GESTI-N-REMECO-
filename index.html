@@ -604,7 +604,6 @@ button{border:none;cursor:pointer;border-radius:7px;font-size:.78rem;font-weight
       <div class="ic-sm"><div class="ic-label">Pedidos pendientes</div><div class="ic-num" id="ic-pend">0</div><div class="ic-sub2" id="ic-pend-sub"></div></div>
       <div class="ic-sm"><div class="ic-label">Viajes activos</div><div class="ic-num" id="ic-viajes">0</div><div class="ic-sub2" id="ic-viajes-sub"></div></div>
     </div>
-    <div id="rankInicio"></div>
     <div class="inicio-stitle">Acciones rápidas</div>
     <div class="qa-row">
       <button class="qa-btn primary" onclick="abrirNueva()"><span class="ic">＋</span><span class="tx">Nueva venta</span></button>
@@ -648,7 +647,7 @@ button{border:none;cursor:pointer;border-radius:7px;font-size:.78rem;font-weight
     </div>
     <div class="vbar-meta">
       <span class="vbar-count" id="vCount">Cargando...</span>
-      <select class="vbar-sort" id="sortSelect"><option>Más reciente</option><option>Más antiguo</option><option>Mayor precio</option><option>Menor precio</option><option>Cliente A–Z</option></select>
+      <select class="vbar-sort" id="sortSelect"><option>Más reciente</option><option>Más antiguo</option><option>Mayor precio</option><option>Menor precio</option><option>Cliente A–Z</option><option>Solo este mes</option></select>
     </div>
   </div>
   <div class="vtable-wrap"><table><thead><tr><th>Cliente</th><th>Producto</th><th>Localidad</th><th>Flete</th><th>Precio</th><th>Estado</th><th>Entrega</th><th></th></tr></thead><tbody id="vtbody"><tr><td colspan="8"><div class="sp"></div></td></tr></tbody></table></div>
@@ -896,9 +895,16 @@ button{border:none;cursor:pointer;border-radius:7px;font-size:.78rem;font-weight
     <div class="fg"><label>Nombre</label><input id="p-nombre" placeholder="Tu nombre"/></div>
     <div class="fg"><label>Email</label><input id="p-email" type="email" placeholder="tu@email.com"/></div>
     <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:12px">
-      <div class="fg" style="margin-bottom:6px"><label>Cambiar contraseña</label><input id="p-pass" type="password" placeholder="Nueva contraseña (mínimo 6)"/></div>
-      <button class="bd" onclick="cambiarPass()" style="width:100%;padding:9px;font-size:.78rem">Guardar contraseña</button>
-      <p class="mmhint" style="margin:7px 0 0">Si entraste con un enlace del mail, poné acá una contraseña para no depender del mail cada vez.</p>
+      <button class="bd" id="p-pass-btn" onclick="mostrarCambioPass(true)" style="width:100%;padding:9px;font-size:.78rem">Cambiar contraseña</button>
+      <div id="p-pass-box" style="display:none">
+        <div class="fg" style="margin-bottom:6px"><label>Nueva contraseña</label><input id="p-pass" type="password" placeholder="Mínimo 6 caracteres" autocomplete="new-password"/></div>
+        <div class="fg" style="margin-bottom:6px"><label>Repetir la contraseña</label><input id="p-pass2" type="password" placeholder="Escribila de nuevo" autocomplete="new-password"/></div>
+        <div style="display:flex;gap:8px">
+          <button class="bd" onclick="mostrarCambioPass(false)" style="flex:1;padding:9px;font-size:.78rem">No cambiar</button>
+          <button class="bd" onclick="cambiarPass()" style="flex:1;padding:9px;font-size:.78rem">Guardar contraseña</button>
+        </div>
+        <p class="mmhint" style="margin:7px 0 0">Si entraste con un enlace del mail, poné acá una contraseña para no depender del mail cada vez.</p>
+      </div>
     </div>
     <div class="mact">
       <button class="bd" onclick="cerrarPerfilEditar()">Cancelar</button>
@@ -1132,7 +1138,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v187';
+const VERSION='v188';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -1255,15 +1261,23 @@ function abrirPerfilEditar(){
   const p=getPerfil();
   document.getElementById('p-nombre').value=p.nombre||'';
   document.getElementById('p-email').value=p.email||'';
+  mostrarCambioPass(false);
   document.getElementById('overlayPerfil').classList.add('on');
 }
 function cerrarPerfilEditar(){document.getElementById('overlayPerfil').classList.remove('on');}
+function mostrarCambioPass(on){
+  document.getElementById('p-pass-box').style.display=on?'block':'none';
+  document.getElementById('p-pass-btn').style.display=on?'none':'';
+  ['p-pass','p-pass2'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
+}
 async function cambiarPass(){
   const el=document.getElementById('p-pass'),v=el.value;
   if(!v||v.length<6){toast('La contraseña tiene que tener al menos 6 caracteres');return;}
+  if(v!==document.getElementById('p-pass2').value){toast('Las dos contraseñas no coinciden');return;}
+  if(!confirm('¿Seguro que querés cambiar tu contraseña?'))return;
   const{error}=await sb.auth.updateUser({password:v});
   if(error){toast('Error: '+error.message);return;}
-  el.value='';toast('🔒 Contraseña guardada. Ya podés entrar con mail y contraseña.',6000);
+  mostrarCambioPass(false);toast('🔒 Contraseña guardada. Ya podés entrar con mail y contraseña.',6000);
 }
 async function guardarPerfil(){
   const nombre=document.getElementById('p-nombre').value.trim();
@@ -1419,7 +1433,6 @@ function ir(pg){
   if(fab)fab.style.display=(pg==='inicio'&&window.innerWidth<=768)?'block':'none';
   if(pg==='mapa'&&typeof google!=='undefined')initMapaMapa();
   if(pg==='clientes'&&cliVistaActual==='mapa'&&typeof google!=='undefined')setTimeout(initMapaClientes,60);
-  if(pg==='inicio')renderRankingInicio();
   if(pg==='calc')calcRender();
   if(pg==='asistente'){asIniciar();setTimeout(()=>{const i=document.getElementById('asInput');if(i&&window.innerWidth>768)i.focus();},80);}
   if(pg==='flete'&&typeof google!=='undefined'){initMapaFlete();setFletePlaceholder(!viajeAbierto);if(viajeAbierto)setTimeout(()=>mostrarRutaViaje(viajeAbierto),400);}
@@ -1891,48 +1904,6 @@ async function rankingPorCantidad(per,el){
   +'<div style="font-size:.63rem;color:var(--text3);margin-top:8px;line-height:1.5">Cuenta las ventas de <b>las dos empresas</b>. Solo la cantidad: la facturación y la ganancia de la otra empresa no se ven desde acá.</div>';
   return true;
 }
-// El ranking en Inicio: lo primero que ve un vendedor al abrir la app.
-// Solo cantidades, de las dos empresas, del mes en curso.
-async function renderRankingInicio(){
-  const el=document.getElementById('rankInicio');if(!el)return;
-  const now=new Date();
-  let data=null;
-  try{const r=await sb.rpc('ranking_ventas',{desde:new Date(now.getFullYear(),now.getMonth(),1).toISOString()});if(!r.error)data=r.data;}catch(e){}
-  if(!Array.isArray(data)||!data.length){el.innerHTML='';return;}
-  const conVentas=data.filter(f=>(parseInt(f.ventas)||0)>0);
-  if(conVentas.length<2){el.innerHTML='';return;}
-  const yoIdx=data.findIndex(f=>f.soy_yo);
-  const lider=parseInt(data[0]&&data[0].ventas)||0;
-  const mias=yoIdx>=0?(parseInt(data[yoIdx].ventas)||0):0;
-  const faltan=lider-mias;
-  // Con muchos vendedores mostramos el podio y tu fila, para que no ocupe media pantalla
-  const filas=(data.length>6&&yoIdx>4)?data.slice(0,5).concat([data[yoIdx]]):data.slice(0,6);
-  const colores=['#e8c15a','#c7ced6','#cd8e4e'];
-  const medalla=i=>i<3
-    ?`<span style="display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;border-radius:50%;background:${colores[i]};color:#111820;font-weight:900;font-size:.72rem">${i+1}</span>`
-    :`<span style="color:var(--text3);font-weight:800;font-size:.8rem">${i+1}</span>`;
-  const mensaje=yoIdx<0?''
-    :yoIdx===0?'<div style="font-size:.74rem;color:var(--green);font-weight:800;margin-top:9px">Vas primero este mes. No te dejes alcanzar.</div>'
-    :faltan<=0?''
-    :`<div style="font-size:.74rem;color:var(--gold);font-weight:700;margin-top:9px">Te ${faltan===1?'falta':'faltan'} <b>${faltan}</b> venta${faltan!==1?'s':''} para llegar al primer puesto.</div>`;
-  el.innerHTML=`<div style="background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:20px">
-    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px">
-      <div class="inicio-stitle" style="margin:0">${ico('copa',14)} Ranking de ventas · este mes</div>
-      <span style="font-size:.62rem;color:var(--text3);flex-shrink:0">por cantidad</span>
-    </div>
-    ${filas.map(f=>{
-      const i=data.indexOf(f),n=parseInt(f.ventas)||0;
-      return`<div style="display:flex;align-items:center;gap:10px;padding:7px 9px;border-radius:9px;margin-bottom:4px;background:${f.soy_yo?'#2a2410':'transparent'};border:1px solid ${f.soy_yo?'var(--gold)':'transparent'}">
-        <div style="width:22px;text-align:center;font-size:1rem;flex-shrink:0">${medalla(i)}</div>
-        <div style="flex:1;min-width:0">
-          <div style="font-weight:800;font-size:.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(f.vendedor)||'—'}${f.soy_yo?'<span style="color:var(--gold);font-size:.64rem;margin-left:5px">· VOS</span>':''}</div>
-          <div style="font-size:.62rem;color:var(--text3)">${esc(f.empresa)||'sin empresa'}</div>
-        </div>
-        <div style="font-weight:900;font-size:1rem;color:${n?'var(--gold)':'var(--text3)'};flex-shrink:0">${n}</div>
-      </div>`;}).join('')}
-    ${mensaje}
-  </div>`;
-}
 // ── LISTA DE PRECIOS ─────────────────────────────────────────
 // Los precios viven en dólares; la cotización los pasa a pesos. Así una sola
 // cifra actualiza toda la lista cuando se mueve el dólar.
@@ -2157,7 +2128,6 @@ async function guardarVendedor(){
     if(uid===authedUser){miTelefono=tel;miMailPres=mailTxt;const p=getPerfil();savePerfil({...p,nombre});aplicarPerfil();}
     toast('✓ Guardado');
     if(_vendCache)_vendCache[uid]=nombre;
-    renderRankingInicio();
   }catch(e){
     const m=String(e&&e.message||e);
     toast(/email_presupuesto/i.test(m)?'Falta correr sql/remeco_mail_presupuesto.sql en Supabase para guardar el mail':/cargo/i.test(m)?'Falta correr sql/remeco_cargo_vendedor.sql en Supabase para guardar el cargo'
@@ -2809,7 +2779,7 @@ async function cargarDatos(){
   // Nombres de vendedores: se precargan para mostrar quién publicó cada flete sin esperar
   try{if(!_vendCache){const{data:vend}=await sb.from('vendedores').select('user_id,nombre');_vendCache={};(vend||[]).forEach(x=>{_vendCache[x.user_id]=x.nombre;});}}catch(e){}
   // renderViajes() de nuevo: la sección "tus clientes en viajes de otros" necesita fletesPublicos
-  renderViajes();renderFpDisponibles();renderRankingInicio();
+  renderViajes();renderFpDisponibles();
   if(!ve)await limpiarParadasHuerfanas();
   reenviarSugerencias();contarSugerencias();
   if(mapMapa)actMarkersMapa();
@@ -3977,6 +3947,7 @@ function renderVentas(){
   if(filterProd==='c')l=l.filter(v=>productosDe(v).some(a=>esAutoconsumo(a.producto,a.modelo)));
   if(q)l=l.filter(v=>(v.cliente||'').toLowerCase().includes(q)||(v.localidad||'').toLowerCase().includes(q)||paradaTexto(v).toLowerCase().includes(q));
   const s=document.getElementById('sortSelect').value;
+  if(s==='Solo este mes'){const n=new Date();l=l.filter(v=>{const d=new Date(v.created_at);return d.getFullYear()===n.getFullYear()&&d.getMonth()===n.getMonth();});}
   if(s==='Más antiguo')l.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
   else if(s==='Mayor precio')l.sort((a,b)=>(b.precio||0)-(a.precio||0));
   else if(s==='Menor precio')l.sort((a,b)=>(a.precio||0)-(b.precio||0));
