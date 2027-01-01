@@ -1095,6 +1095,24 @@ button{border:none;cursor:pointer;border-radius:7px;font-size:.78rem;font-weight
         <div id="cfg-body-hist" style="display:none;margin-top:14px"><div id="cfg-hist-lista"></div></div>
       </div>
     </div>
+    <div id="cfg-meta-card" style="display:none;margin:18px 0 0;background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <div class="inicio-stitle" style="margin:0">Meta del año <span id="meta-anio"></span></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin:12px 0 7px">
+        <div id="meta-lleva" style="font-weight:900;font-size:.92rem;min-width:0"></div>
+        <div id="meta-pct" style="font-weight:900;color:var(--gold);font-size:1.05rem;white-space:nowrap;margin-left:10px"></div>
+      </div>
+      <div style="height:14px;border-radius:9px;background:var(--bg3);border:1px solid var(--border2);overflow:hidden;position:relative">
+        <div id="meta-barra-v" style="position:absolute;left:0;top:0;bottom:0;width:0;background:#7a5c10;transition:width .5s"></div>
+        <div id="meta-barra-e" style="position:absolute;left:0;top:0;bottom:0;width:0;background:var(--green);transition:width .5s"></div>
+      </div>
+      <div style="display:flex;gap:14px;margin-top:8px;font-size:.66rem;color:var(--text3);flex-wrap:wrap">
+        <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--green);margin-right:4px"></span>Entregado <b id="meta-ent"></b></span>
+        <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#7a5c10;margin-right:4px"></span>Vendido, sin entregar <b id="meta-pend"></b></span>
+      </div>
+      <div id="meta-falta" style="margin-top:10px;font-size:.74rem;color:var(--text2)"></div>
+    </div>
   </div>
 </div>
 
@@ -1114,7 +1132,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v186';
+const VERSION='v187';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -1702,6 +1720,33 @@ function barraCapacidad(paradas){
 function nombreProd(a){const tipo=(a.producto==='Silo Aéreo'||a.producto==='Autoconsumo')?a.producto+' ':'';const cant=(a.cantidad&&a.cantidad>1)?` ×${a.cantidad}`:'';return`${tipo}${esc(a.modelo)}${cant}`;}
 // ── COBRO DE FLETE (método por tramos: taxi compartido) ──────
 function setPrecioKm(v){const n=parseFloat(v);if(!isNaN(n)&&n>0){PRECIO_KM=n;localStorage.setItem('remeco_precio_km',n);renderViajes();renderProxFletes();}}
+// Meta anual de facturacion (con IVA) de lo que fabrica Remeco. // fija: 900 millones.
+const META_DEF=900000000;
+function metaAnual(){return META_DEF;}
+function pintarMeta(){
+  const c=document.getElementById('cfg-meta-card');if(!c)return;
+  if(soyVendedor()){c.style.display='none';return;}
+  c.style.display='block';
+  const hoy=new Date(),anio=hoy.getFullYear(),meta=metaAnual();
+  let ent=0,pend=0;
+  (ventas||[]).filter(tienePropio).forEach(v=>{
+    if(new Date(v.created_at).getFullYear()!==anio)return;
+    const p=precioPropio(v);
+    if(v.estado==='Entregado')ent+=p;else pend+=p;
+  });
+  const tot=ent+pend,pct=x=>Math.min(100,x/meta*100);
+  document.getElementById('meta-anio').textContent=anio;
+  document.getElementById('meta-lleva').textContent=fPesos(tot)+' de '+fPesos(meta);
+  document.getElementById('meta-pct').textContent=(tot/meta*100).toFixed(1).replace('.',',')+' %';
+  document.getElementById('meta-barra-v').style.width=pct(tot)+'%';
+  document.getElementById('meta-barra-e').style.width=pct(ent)+'%';
+  document.getElementById('meta-ent').textContent=fPesos(ent);
+  document.getElementById('meta-pend').textContent=fPesos(pend);
+  const falta=Math.max(0,meta-tot),fin=new Date(anio,11,31),dias=Math.max(1,Math.ceil((fin-hoy)/86400000)+1),meses=Math.max(1,dias/30.4);
+  document.getElementById('meta-falta').innerHTML=falta>0
+    ?'Faltan <b>'+fPesos(falta)+'</b>. Para llegar, un promedio de <b>'+fPesos(falta/meses)+'</b> por mes en lo que queda del año.'
+    :'<b>¡Meta cumplida!</b> Pasaste la meta por '+fPesos(tot-meta)+'.';
+}
 function abrirConfig(){
   const ve=document.getElementById('cfgVersion');if(ve)ve.textContent=VERSION;
   const pm=document.getElementById('perfilMenu');if(pm)pm.style.display='none';
@@ -1734,6 +1779,7 @@ function abrirConfig(){
   ['flete','tarifas','busc','aviso','rank','precios','costos','equipo','sug','hist'].forEach(k=>{const b=document.getElementById('cfg-body-'+k),a=document.getElementById('cfg-arr-'+k);if(b)b.style.display='none';if(a)a.textContent='▶';});
   ordenarMenuConfig();
   refrescarGruposCfg();
+  pintarMeta();
   document.getElementById('configScreen').style.display='flex';
 }
 // Entra directo a la parte de Flete de Configuracion, ya abierta
