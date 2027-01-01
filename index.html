@@ -1138,7 +1138,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v188';
+const VERSION='v190';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -4477,9 +4477,11 @@ async function guardarVenta(){
     localidad:document.getElementById('f-localidad').value.trim(),
     notas:document.getElementById('f-notas').value.trim(),
     lat:modalLat,lng:modalLng,
-    km:ventaKm,
-    user_id:authedUser
+    km:ventaKm
   };
+  // Al editar NO se toca de quién es la venta: si la edita el administrador, sigue
+  // siendo del vendedor que la cargó. Solo una venta nueva queda a nombre de quien la crea.
+  if(!editId)data.user_id=authedUser;
   const fabSel=document.getElementById('f-fabricante');
   const fabVal=fabSel&&fabSel.value&&fabSel.value!=='__nueva__'?fabSel.value:FAB_PROPIA;
   if(fabVal!==FAB_PROPIA)data.fabricante=fabVal;
@@ -4494,7 +4496,7 @@ async function guardarVenta(){
     try{const{data:mv}=await sb.from('vendedores').select('empresa_id,rol').eq('user_id',authedUser).maybeSingle();
       if(mv){miEmpresa=mv.empresa_id;miRol=mv.rol;aplicarRol();}}catch(e){}
   }
-  if(miEmpresa)data.empresa_id=miEmpresa;
+  if(miEmpresa&&!editId)data.empresa_id=miEmpresa;
   // Si la base todavia no tiene alguna columna nueva (porque falta correr un
   // SQL), se guarda igual sin ese dato en vez de perder la venta cargada.
   const enviar=d=>editId?sb.from('ventas').update(d).eq('id',editId):sb.from('ventas').insert([d]);
@@ -5135,21 +5137,38 @@ async function rutaMasCorta(items){
     .sort((a,b)=>b.d-a.d).slice(0,4).map(c=>c.i);
   let mejor=null,falla='ZERO_RESULTS';const todas=[];
   for(const i of cand){
-    try{
-      const rest=items.filter((_,k)=>k!==i);
-      const res=await routeDir({lat:FAB_LAT,lng:FAB_LNG},items[i].loc||items[i].coords,rest.map(x=>({location:x.loc||x.coords,stopover:true})));
-      const m=res.routes[0].legs.reduce((t,l)=>t+l.distance.value,0);
-      todas.push({m,res,idx:i});
-      if(!mejor||m<mejor.m)mejor={m,res,idx:i};
-    }catch(e){falla=e;}
+    const rest=items.filter((_,k)=>k!==i);
+    // Hasta 3 paradas se prueban TODOS los ordenes y se elige el de menos km:
+    // Google, con optimizeWaypoints, ordena por tiempo y a veces da un recorrido
+    // con mas kilometros (y el flete se cobra por km). Con mas paradas se deja a Google.
+    const ordenes=(items.length<=3&&rest.length>=2)?permutaciones(rest.map((_,k)=>k)):[null];
+    let mi=null;
+    for(const orden of ordenes){
+      try{
+        const wp=(orden?orden.map(j=>rest[j]):rest).map(x=>({location:x.loc||x.coords,stopover:true}));
+        const res=await routeDir({lat:FAB_LAT,lng:FAB_LNG},items[i].loc||items[i].coords,wp,!orden);
+        if(orden)res.routes[0].waypoint_order=orden;
+        const m=res.routes[0].legs.reduce((t,l)=>t+l.distance.value,0);
+        if(!mi||m<mi.m)mi={m,res,idx:i};
+      }catch(e){falla=e;}
+    }
+    if(!mi)continue;
+    todas.push(mi);
+    if(!mejor||mi.m<mejor.m)mejor=mi;
   }
   if(!mejor)throw falla;
   mejor.todas=todas.sort((a,b)=>a.m-b.m);
   return mejor;
 }
-function routeDir(origin,destination,waypoints){
+function permutaciones(a){
+  if(a.length<=1)return [a.slice()];
+  const out=[];
+  a.forEach((x,i)=>permutaciones(a.filter((_,k)=>k!==i)).forEach(p=>out.push([x,...p])));
+  return out;
+}
+function routeDir(origin,destination,waypoints,optimizar){
   return new Promise((resolve,reject)=>{
-    new google.maps.DirectionsService().route({origin,destination,waypoints:waypoints||[],optimizeWaypoints:true,provideRouteAlternatives:false,travelMode:google.maps.TravelMode.DRIVING,region:'ar'},(res,status)=>{status==='OK'?resolve(res):reject(status);});
+    new google.maps.DirectionsService().route({origin,destination,waypoints:waypoints||[],optimizeWaypoints:optimizar!==false,provideRouteAlternatives:false,travelMode:google.maps.TravelMode.DRIVING,region:'ar'},(res,status)=>{status==='OK'?resolve(res):reject(status);});
   });
 }
 function repartirPorTramos(espacios,tramos,precio,piso){
