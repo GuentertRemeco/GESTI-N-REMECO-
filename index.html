@@ -1138,7 +1138,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v190';
+const VERSION='v191';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -4045,7 +4045,19 @@ document.addEventListener('click',e=>{
 // se atrasaba desaparecia sin haberlo entregado. Ahora se va solo cuando lo
 // marcas vos. La fecha pasada solo lo pinta en rojo.
 function getViajesEntregados(){try{return JSON.parse(localStorage.getItem('remeco_viajes_entregados')||'{}');}catch{return{};}}
-function viajeEntregado(vj){return !!(vj&&(vj.entregado===true||getViajesEntregados()[vj.id]));}
+function getViajesReabiertos(){try{return JSON.parse(localStorage.getItem('remeco_viajes_reabiertos')||'{}');}catch{return{};}}
+// Un viaje cuyas ventas ya estan TODAS entregadas se da por entregado solo, sin
+// tener que marcarlo a mano (salvo que lo hayas devuelto a programados).
+function viajeTodoEntregado(vj){
+  const ps=parsePar(vj&&vj.paradas_snap);
+  if(!ps.length)return false;
+  return ps.every(p=>{
+    const nom=String(p.cliente||p.nombre||'').trim().toLowerCase();
+    const v=p.id!=null?ventas.find(x=>String(x.id)===String(p.id)):(nom?ventas.find(x=>String(x.cliente||'').trim().toLowerCase()===nom):null);
+    return !!v&&v.estado==='Entregado';
+  });
+}
+function viajeEntregado(vj){return !!(vj&&(vj.entregado===true||getViajesEntregados()[vj.id]||(viajeTodoEntregado(vj)&&!getViajesReabiertos()[vj.id])));}
 function viajeVencido(vj){
   if(!vj||!vj.fecha||viajeEntregado(vj))return 0;
   const hoy=new Date();hoy.setHours(0,0,0,0);
@@ -4059,6 +4071,7 @@ async function marcarViajeEntregado(id,val){
   const c=getViajesEntregados();
   if(val)c[id]=new Date().toISOString().split('T')[0];else delete c[id];
   localStorage.setItem('remeco_viajes_entregados',JSON.stringify(c));
+  try{const ro=getViajesReabiertos();if(val)delete ro[id];else ro[id]=1;localStorage.setItem('remeco_viajes_reabiertos',JSON.stringify(ro));}catch(e){}
   vj.entregado=val;
   // Si la columna todavia no existe en la base, queda guardado en el telefono
   // y el programa sigue andando igual.
