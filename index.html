@@ -1138,7 +1138,7 @@ const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 // al vendedor no lo dejaba entrar nunca.
 const sb=supabase.createClient(SURL,SKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
 
-const VERSION='v189';
+const VERSION='v190';
 const TEL_FABRICA='2954201051';
 const MAIL_FABRICA='metalurgicaremeco4@gmail.com';
 // ── ÍCONOS ───────────────────────────────────────────────────
@@ -4477,9 +4477,11 @@ async function guardarVenta(){
     localidad:document.getElementById('f-localidad').value.trim(),
     notas:document.getElementById('f-notas').value.trim(),
     lat:modalLat,lng:modalLng,
-    km:ventaKm,
-    user_id:authedUser
+    km:ventaKm
   };
+  // Al editar NO se toca de quién es la venta: si la edita el administrador, sigue
+  // siendo del vendedor que la cargó. Solo una venta nueva queda a nombre de quien la crea.
+  if(!editId)data.user_id=authedUser;
   const fabSel=document.getElementById('f-fabricante');
   const fabVal=fabSel&&fabSel.value&&fabSel.value!=='__nueva__'?fabSel.value:FAB_PROPIA;
   if(fabVal!==FAB_PROPIA)data.fabricante=fabVal;
@@ -4494,7 +4496,7 @@ async function guardarVenta(){
     try{const{data:mv}=await sb.from('vendedores').select('empresa_id,rol').eq('user_id',authedUser).maybeSingle();
       if(mv){miEmpresa=mv.empresa_id;miRol=mv.rol;aplicarRol();}}catch(e){}
   }
-  if(miEmpresa)data.empresa_id=miEmpresa;
+  if(miEmpresa&&!editId)data.empresa_id=miEmpresa;
   // Si la base todavia no tiene alguna columna nueva (porque falta correr un
   // SQL), se guarda igual sin ese dato en vez de perder la venta cargada.
   const enviar=d=>editId?sb.from('ventas').update(d).eq('id',editId):sb.from('ventas').insert([d]);
